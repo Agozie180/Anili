@@ -69,6 +69,10 @@ a { -webkit-tap-highlight-color: transparent; }
 #nav-watch {
   justify-self: end;
   white-space: nowrap;
+  min-height: 44px;
+  display: inline-grid !important;
+  grid-auto-flow: column;
+  align-items: center;
   border: 1px solid #6b5648;
   border-radius: 5px !important;
   padding: 10px 14px !important;
@@ -158,6 +162,7 @@ a { -webkit-tap-highlight-color: transparent; }
   position: absolute;
   right: var(--gutter);
   bottom: 34px;
+  max-width: min(34%, 300px);
   padding: 0 0 1px 15px;
   border-left: 1px solid var(--amber);
   text-shadow: 0 1px 8px #140e08;
@@ -287,12 +292,28 @@ body:has(dialog[open]) { overflow: hidden; }
 dialog video { display: block; width: 100%; max-height: 55dvh; aspect-ratio: 16 / 9; background: #0e0c0a; border-radius: 5px; }
 .player-hook { margin: 15px 0 6px; font-weight: 600; }
 .player-fact { margin: 0; color: var(--muted); }
-.player-fact a, .player-credits a { color: var(--amber); text-underline-offset: 2px; }
+.player-fact a, .player-credits a, .player-error a { color: var(--amber); text-underline-offset: 2px; }
+.player-error {
+  margin: 12px 0 0;
+  padding: 9px 12px;
+  border: 1px solid #826e5f;
+  border-radius: 5px;
+}
+.player-description { color: var(--muted); margin: 5px 0 8px; font-size: 14px; }
+.player-description summary { width: fit-content; color: var(--amber); cursor: pointer; }
+.player-description summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+.player-description p { margin: 5px 0 0; }
 .player-credits { margin-top: 16px; padding-top: 11px; border-top: 1px solid #ffffff1f; font-size: 12px; }
 .player-credits p { margin: 2px 0; }
 
 @media (max-width: 850px) {
-  #hero-copy { padding-top: 75px; }
+  #hero-copy { padding: 75px 0 27px; }
+  #hero-caption {
+    position: static;
+    align-self: flex-end;
+    max-width: 100%;
+    margin-bottom: 27px;
+  }
   #hero-title { font-size: clamp(72px, 12vw, 112px) !important; }
   #hero-photo { width: 100% !important; object-position: 61% 45%; }
   #top::after {
@@ -303,12 +324,25 @@ dialog video { display: block; width: 100%; max-height: 55dvh; aspect-ratio: 16 
   #episode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 575px) {
-  #masthead-row { min-height: 65px; grid-template-columns: minmax(0, 1fr) auto; }
-  #masthead-nav { display: none !important; }
+  #masthead-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "brand watch" "nav nav";
+    row-gap: 0 !important;
+    padding-top: 9px;
+  }
+  #masthead-nav { grid-area: nav; justify-content: flex-start; gap: 22px !important; }
+  #masthead-nav > a {
+    display: inline-flex !important;
+    align-items: center;
+    flex: none !important;
+    min-height: 37px;
+  }
+  #brand { grid-area: brand; }
+  #nav-watch { grid-area: watch; }
   #brand { max-width: 100%; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; font-size: 29px !important; }
   #nav-watch { font-size: 13px !important; }
   #top { min-height: 567px; }
-  #hero-copy { padding: 228px 0 70px; }
+  #hero-copy { padding: 228px 0 30px; }
   #hero-photo { height: 410px !important; object-position: 70% 32%; }
   #top::after { background: linear-gradient(0deg, #181613 11%, #181613 27%, #181613e6 41%, #1816134f 64%, transparent 86%); }
   #hero-label { margin-bottom: 14px !important; }
@@ -316,9 +350,8 @@ dialog video { display: block; width: 100%; max-height: 55dvh; aspect-ratio: 16 
   #hero-intro { font-size: 15px !important; margin-bottom: 19px !important; }
   #hero-actions { gap: 14px !important; }
   #hero-caption {
-    left: var(--gutter);
-    right: auto;
-    bottom: 17px;
+    align-self: flex-start;
+    margin: 0 0 20px;
     flex-direction: row !important;
     gap: 7px !important;
     align-items: baseline;

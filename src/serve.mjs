@@ -15,6 +15,7 @@ const types = {
   ".png": "image/png",
   ".woff2": "font/woff2",
   ".mp4": "video/mp4",
+  ".vtt": "text/vtt; charset=utf-8",
 };
 
 createServer(async (req, res) => {
@@ -32,13 +33,19 @@ createServer(async (req, res) => {
       return;
     }
 
-    const { size } = await stat(file);
+    const info = await stat(file);
+    if (!info.isFile()) {
+      res.writeHead(404).end();
+      return;
+    }
+    const { size } = info;
     const headers = {
       "Content-Type": types[extname(file)] ?? "application/octet-stream",
       "Accept-Ranges": "bytes",
       "Content-Length": size,
     };
     const range = req.headers.range;
+    let streamOptions;
     if (range) {
       const match = /^bytes=(\d*)-(\d*)$/.exec(range);
       const start = match?.[1] ? Number(match[1]) : Math.max(0, size - Number(match?.[2]));
@@ -48,13 +55,17 @@ createServer(async (req, res) => {
         return;
       }
       res.writeHead(206, { ...headers, "Content-Range": "bytes " + start + "-" + end + "/" + size, "Content-Length": end - start + 1 });
-      if (method === "HEAD") res.end();
-      else createReadStream(file, { start, end }).on("error", () => res.destroy()).pipe(res);
+      streamOptions = { start, end };
     } else {
       res.writeHead(200, headers);
-      if (method === "HEAD") res.end();
-      else createReadStream(file).on("error", () => res.destroy()).pipe(res);
     }
+    if (method === "HEAD" || size === 0) {
+      res.end();
+      return;
+    }
+    const stream = createReadStream(file, streamOptions);
+    res.once("close", () => stream.destroy());
+    stream.on("error", () => res.destroy()).pipe(res);
   } catch {
     res.writeHead(404).end();
   }

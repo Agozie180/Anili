@@ -13,13 +13,15 @@ npm ci
 npm start
 ```
 
-Open `http://127.0.0.1:4173`. The preview includes all three clips, posters, and fonts. Run `npm run build` to generate a static site in `dist/`, or `npm run check` to type-check the project.
+Open `http://127.0.0.1:4173`. The preview includes all three clips, posters, and fonts. Run `npm run build` to generate a static site in `dist/`, `npm run check` to type-check the project, or `npm test` to verify the build and rebuild behavior.
 
 ## Make it your own
 
 Edit [episodes.json](episodes.json) to change the series copy, the featured clip, or the episode list. Put MP4s and poster images under `public/` and reference them with paths relative to that directory, such as `assets/my-short.mp4`.
 
-Each episode has a unique slug, a title, animal names, a habitat label, a runtime in seconds, a comedy caption, a fact and source link, and credits for the clip and poster. The catalog accepts one to six additional shorts alongside the featured episode. To use a separate values file, run `npm run build -- path/to/values.json`.
+Each episode has a unique slug, a title, animal names, a habitat label, a runtime in seconds, a comedy caption, a fact and source link, and credits for the clip and poster. The catalog accepts one to six additional shorts alongside the featured episode. Add a `videoDescription` to describe the action and, if your clip has speech or meaningful sounds, point `captionFile` to an English WebVTT file in `public/`.
+
+To use a separate values file, run `npm run build -- path/to/values.json`. Each build replaces the generated `dist/` folder and includes only the media referenced by that values file. To preview an alternate build, run `node src/serve.mjs` after building it.
 
 ## Hyper Elements implementation
 

@@ -1,9 +1,18 @@
-let opener;
-
 for (const dialog of document.querySelectorAll("dialog[data-trigger]")) {
+  if (typeof dialog.showModal !== "function") continue;
   const video = dialog.querySelector("video");
+  const source = video.querySelector("source");
+  const feedback = dialog.querySelector(".player-error");
   const links = [document.getElementById(dialog.dataset.trigger)];
   if (dialog.dataset.featured === "true") links.push(document.getElementById("nav-watch"));
+  let opener;
+
+  function showError() {
+    feedback.hidden = false;
+  }
+
+  source.addEventListener("error", showError);
+  video.addEventListener("error", showError);
 
   for (const link of links) {
     link?.setAttribute("aria-haspopup", "dialog");
@@ -12,8 +21,8 @@ for (const dialog of document.querySelectorAll("dialog[data-trigger]")) {
       event.preventDefault();
       opener = link;
       dialog.showModal();
-      video.play().catch(() => {
-        // The controls remain available if the browser declines autoplay.
+      video.play().catch((error) => {
+        if (error.name === "NotSupportedError") showError();
       });
     });
   }

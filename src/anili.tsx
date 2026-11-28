@@ -16,6 +16,8 @@ const episodeFields = {
   habitat: prop.text({ label: "Habitat or category", required: true, pattern: nonEmpty, maxLength: 28 }),
   duration: prop.number({ label: "Duration in seconds", required: true, min: 1, max: 90, integer: true }),
   hook: prop.text({ label: "Comedy caption", required: true, pattern: nonEmpty, maxLength: 125 }),
+  videoDescription: prop.text({ label: "Description of the action", pattern: nonEmpty, maxLength: 320 }),
+  captionFile: prop.text({ label: "Local English WebVTT captions", pattern: assetPath + "[.]vtt$" }),
   fact: prop.text({ label: "Wildlife fact", required: true, pattern: nonEmpty, maxLength: 260 }),
   factSource: prop.text({ label: "Wildlife fact source", required: true, pattern: httpsUrl }),
   poster: prop.text({ label: "Local poster path", required: true, pattern: assetPath + "[.](?:jpg|jpeg|png|webp)$" }),
@@ -130,7 +132,7 @@ export const Anili = template({
                 <Text style={labelStyle}>{item.scientificName}</Text>
                 <Heading level={3} style={{ ...headingStyle, fontSize: 32, lineHeight: 1 }}>{item.species}</Heading>
                 <Text style={{ fontSize: 15, lineHeight: 1.55, color: "#d0cabf" }}>{item.fact}</Text>
-                <Button id={"fact-" + item.slug} href={item.factSource} style={clearButton}>Fact source</Button>
+                <Button id={"fact-" + item.slug} href={item.factSource} style={clearButton}>{item.species} fact source</Button>
               </Column>
             ))}
           </Row>
@@ -157,10 +159,20 @@ export const Anili = template({
               </div>
               <video controls playsInline preload="none" poster={item.poster} aria-label={item.title}>
                 <source src={item.video} type="video/mp4" />
-                <a href={item.video}>Download the video</a>
+                {item.captionFile && <track kind="captions" srcLang="en" label="English" src={item.captionFile} />}
+                <a href={item.video}>Open the MP4</a>
               </video>
+              <div role="status" className="player-status">
+                <p className="player-error" hidden>Couldn’t play this clip. <a href={item.video}>Open the MP4 directly</a>.</p>
+              </div>
               <p className="player-hook">{item.hook}</p>
-              <p className="player-fact">{item.fact} <a href={item.factSource}>Fact source</a></p>
+              {item.videoDescription && (
+                <details className="player-description">
+                  <summary>Video description</summary>
+                  <p>{item.videoDescription}</p>
+                </details>
+              )}
+              <p className="player-fact">{item.fact} <a href={item.factSource}>{item.species} fact source</a></p>
               <div className="player-credits">
                 <p>Footage: <a href={item.clipSource}>{item.clipCredit}</a> · <a href={item.clipLicenseUrl}>{item.clipLicense}</a>{item.clipEdits ? " · " + item.clipEdits : null}</p>
                 <p>Poster: <a href={item.photoSource}>{item.photoCredit}</a> · <a href={item.photoLicenseUrl}>{item.photoLicense}</a>{item.photoEdits ? " · " + item.photoEdits : null}</p>
