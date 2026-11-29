@@ -1,188 +1,179 @@
-import {
-  Button, Column, Heading, Html, Image, Page, Row, Section, Span, Text, prop,
-} from "@hyper-elements/react";
-import { template, type TemplateProps } from "@hyper-elements/react/template";
+import { Button, Column, Heading, Html, Image, Page, Row, Section, Span, Text, prop, type FieldInputs } from "@hyper-elements/react";
+import { template } from "@hyper-elements/react/template";
 import sample from "../episodes.json";
+import { creditFor, posterPath, runtime, seriesFields, timeline, type Episode, type Series } from "./catalog";
 
-const nonEmpty = "^.*\\S.*$";
-const httpsUrl = "^https://[^\\s]+$";
-const assetPath = "^(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+";
+const paper = "#f5f1e7", ink = "#1c211d", orange = "#ffac75";
+const sans = "Instrument Sans, Arial, sans-serif", serif = "Instrument Serif, Georgia, serif";
+const display = { fontFamily: serif, fontWeight: 400, lineHeight: 0.95 } as const;
+const link = { backgroundColor: "transparent", color: ink, padding: 0, fontWeight: 600, borderRadius: 0 } as const;
+const label = { fontSize: 12, fontWeight: 700, letterSpacing: 1.15 } as const;
+const shell = { padding: [0, 64], mobile: { padding: [0, 20] } } as const;
+const watch = (ep: Episode) => "watch/" + ep.slug + ".html";
 
-const episodeFields = {
-  slug: prop.text({ label: "Episode slug", required: true, pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength: 40 }),
-  title: prop.text({ label: "Episode title", required: true, pattern: nonEmpty, maxLength: 55 }),
-  species: prop.text({ label: "Common name", required: true, pattern: nonEmpty, maxLength: 40 }),
-  scientificName: prop.text({ label: "Scientific name", required: true, pattern: nonEmpty, maxLength: 60 }),
-  habitat: prop.text({ label: "Habitat or category", required: true, pattern: nonEmpty, maxLength: 28 }),
-  duration: prop.number({ label: "Duration in seconds", required: true, min: 1, max: 90, integer: true }),
-  hook: prop.text({ label: "Comedy caption", required: true, pattern: nonEmpty, maxLength: 125 }),
-  videoDescription: prop.text({ label: "Description of the action", pattern: nonEmpty, maxLength: 320 }),
-  captionFile: prop.text({ label: "Local English WebVTT captions", pattern: assetPath + "[.]vtt$" }),
-  fact: prop.text({ label: "Wildlife fact", required: true, pattern: nonEmpty, maxLength: 260 }),
-  factSource: prop.text({ label: "Wildlife fact source", required: true, pattern: httpsUrl }),
-  poster: prop.text({ label: "Local poster path", required: true, pattern: assetPath + "[.](?:jpg|jpeg|png|webp)$" }),
-  posterAlt: prop.text({ label: "Poster description", required: true, pattern: nonEmpty, maxLength: 160 }),
-  video: prop.text({ label: "Local MP4 path", required: true, pattern: assetPath + "[.]mp4$" }),
-  clipCredit: prop.text({ label: "Footage creator", required: true, pattern: nonEmpty, maxLength: 100 }),
-  clipSource: prop.text({ label: "Footage source", required: true, pattern: httpsUrl }),
-  clipLicense: prop.text({ label: "Footage license", required: true, pattern: nonEmpty, maxLength: 50 }),
-  clipLicenseUrl: prop.text({ label: "Footage license URL", required: true, pattern: httpsUrl }),
-  clipEdits: prop.text({ label: "Footage edits", maxLength: 100 }),
-  photoEdits: prop.text({ label: "Poster edits", maxLength: 100 }),
-  photoCredit: prop.text({ label: "Poster creator", required: true, pattern: nonEmpty, maxLength: 100 }),
-  photoSource: prop.text({ label: "Poster source", required: true, pattern: httpsUrl }),
-  photoLicense: prop.text({ label: "Poster license", required: true, pattern: nonEmpty, maxLength: 50 }),
-  photoLicenseUrl: prop.text({ label: "Poster license URL", required: true, pattern: httpsUrl }),
-};
-
-const episode = prop.object(episodeFields, { label: "Episode", required: true });
-const ink = "#141413";
-const paper = "#f8f3e9";
-const amber = "#ffac70";
-const border = "#34312c";
-const bodyFont = "Instrument Sans, Arial, sans-serif";
-const displayFont = "Instrument Serif, Georgia, serif";
-const width = 1440;
-const sectionStyle = { backgroundColor: ink, padding: [0, 64], mobile: { padding: [0, 20] } } as const;
-const labelStyle = { fontSize: 11, fontWeight: 700, letterSpacing: 1.5, color: amber } as const;
-const headingStyle = { fontFamily: displayFont, fontWeight: 400, color: paper } as const;
-const clearButton = { backgroundColor: "transparent", color: paper, padding: 0, borderRadius: 0, fontWeight: 600 } as const;
-
-function clock(seconds: number) {
-  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+function Library({ series, films }: { series: Series; films: Episode[] }) {
+  const top = series.featured;
+  const scale = Math.min(1, 13 / Math.max(series.headline.length, series.accent.length)).toFixed(3);
+  return <>
+    <Section id="feature" style={shell}>
+      <Html><style>{'#feature{--title-scale:' + scale + ';--focus-x:' + (series.posterFocus?.x ?? 50) + '%;--focus-y:' + (series.posterFocus?.y ?? 42) + '%}'}</style></Html>
+      <Row id="feature-row" style={{ gap: 0 }}>
+        <Column id="feature-copy" style={{ gap: 0 }}>
+          <Text id="feature-label" style={label}>WILDLIFE COMEDY</Text>
+          <Heading id="feature-heading" level={1} style={{ ...display, fontSize: 104 }}>
+            <Span>{series.headline}</Span>{" "}<Span style={{ fontStyle: "italic", color: orange }}>{series.accent}</Span>
+          </Heading>
+          <Text id="feature-intro">{series.intro}</Text>
+          <Button id="feature-play" href={watch(top) + "?play=1"} style={link}>Play {top.title}</Button>
+        </Column>
+        <Column id="feature-art" style={{ gap: 0 }}>
+          <Image id="feature-photo" src={posterPath(top)} alt={top.posterAlt || top.species} />
+          <Column id="feature-caption" style={{ gap: 5 }}>
+            <Text style={label}>FEATURED FILM · {runtime(timeline(top).total)}</Text>
+            <Heading level={2} style={{ ...display, fontSize: 42 }}>{top.title}</Heading>
+          </Column>
+        </Column>
+      </Row>
+    </Section>
+    <Section id="episodes" style={shell}>
+      <Row id="library-heading" style={{ gap: 12, alignItems: "center", justifyContent: "space-between" }}>
+        <Heading level={2} style={{ ...display, fontSize: 60 }}>The shorts</Heading>
+        <Text style={label}>{films.length} {films.length === 1 ? "film" : "films"} · {runtime(films.reduce((sum, item) => sum + timeline(item).total, 0))} total</Text>
+      </Row>
+      <Row id="episode-grid" style={{ gap: 22 }}>
+        {films.map((item) => <Column key={item.slug} id={"episode-" + item.slug} style={{ gap: 0 }}>
+          <Image src={posterPath(item)} alt={item.posterAlt || item.species} />
+          <Column id={"copy-" + item.slug} style={{ gap: 7 }}>
+            <Text style={label}>{item.species.toUpperCase()} · {runtime(timeline(item).total)}</Text>
+            <Heading level={3} style={{ ...display, fontSize: 38 }}>{item.title}</Heading>
+            <Text style={{ fontSize: 15 }}>{item.hook}</Text>
+          </Column>
+          <Button id={"play-" + item.slug} href={watch(item)} style={link}>Watch {item.title}</Button>
+        </Column>)}
+      </Row>
+    </Section>
+    <Section id="field-notes" style={shell}>
+      <Heading level={2} style={{ ...display, fontSize: 58 }}>Field notes</Heading>
+      <Row id="notes-grid" style={{ gap: 28 }}>
+        {films.map(item => <Column key={item.slug} style={{ gap: 8 }}>
+          <Text style={{ ...label, fontStyle: "italic" }}>{item.scientificName}</Text>
+          <Heading level={3} style={{ ...display, fontSize: 31 }}>{item.species}</Heading>
+          <Text>{item.fact}</Text>
+          <Button href={item.factSource} style={link}>{item.species} fact source</Button>
+        </Column>)}
+      </Row>
+    </Section>
+  </>;
 }
 
-export const Anili = template({
-  id: "anili.WildlifeShorts",
-  label: "Anili wildlife shorts",
-  version: "1.0.0",
-  root: "Page",
-  description: "An editorial home for short animal films, species notes and attribution.",
-  guidance: "Choose clips you can share. Give each one a short punchline, an accurate sourced fact and clear photo and footage credits.",
-  fields: {
-    brand: prop.text({ label: "Series name", required: true, pattern: nonEmpty, maxLength: 20 }),
-    headline: prop.text({ label: "Headline, first line", required: true, pattern: nonEmpty, maxLength: 24 }),
-    accent: prop.text({ label: "Headline, second line", required: true, pattern: nonEmpty, maxLength: 24 }),
-    intro: prop.text({ label: "Series introduction", required: true, pattern: nonEmpty, maxLength: 160 }),
-    featured: episode,
-    episodes: prop.list(episode, { label: "More shorts", required: true, min: 1, max: 6 }),
-  },
-  example: sample,
-  render({ brand, headline, accent, intro, featured, episodes }) {
-    const all = [featured, ...episodes];
+function Credit({ name, credit }: { name: string; credit: ReturnType<typeof creditFor> }) {
+  return <p><strong>{name}</strong>{" "}
+    {credit.source ? <a href={credit.source}>{credit.author}</a> : credit.author}
+    {" · "}{credit.href ? <a href={credit.href}>{credit.license}</a> : credit.license}
+    {credit.edits && " · " + credit.edits}
+  </p>;
+}
 
-    return (
-      <Page title={brand + " — Wildlife comedy shorts"} description={intro} lang="en" width={width}
-        style={{ backgroundColor: ink, color: paper, fontFamily: bodyFont, gap: 0 }}>
-        <Section id="masthead" style={sectionStyle}>
-          <Row id="masthead-row" style={{ alignItems: "center", justifyContent: "space-between", gap: 14 }}>
-            <Button id="brand" href="#masthead" style={clearButton}>{brand}</Button>
-            <Row id="masthead-nav" style={{ alignItems: "center", gap: 34 }}>
-              <Button id="nav-episodes" href="#episodes" style={clearButton}>Episodes</Button>
-              <Button id="nav-notes" href="#field-notes" style={clearButton}>Field notes</Button>
-            </Row>
-            <Button id="nav-watch" href={featured.video} style={clearButton}>Watch a short</Button>
-          </Row>
-        </Section>
-
-        <Section id="top" style={sectionStyle}>
-          <Image id="hero-photo" src={featured.poster}
-            alt={featured.posterAlt} style={{ width: "100%", borderRadius: 0 }} />
-          <Column id="hero-copy" style={{ gap: 0 }}>
-            <Text id="hero-label" style={labelStyle}>WILDLIFE COMEDY SHORTS</Text>
-            <Heading id="hero-title" level={1} style={{ ...headingStyle, fontSize: 128, lineHeight: 0.86 }}>
-              <Span>{headline}</Span>
-              <Span style={{ color: amber, fontStyle: "italic" }}>{accent}</Span>
-            </Heading>
-            <Text id="hero-intro" style={{ fontSize: 17, lineHeight: 1.55, color: "#e4dfd5" }}>{intro}</Text>
-            <Row id="hero-actions" style={{ gap: 24, alignItems: "center" }}>
-              <Button id={"play-" + featured.slug} href={featured.video} style={{ ...clearButton, backgroundColor: amber, color: ink }}>Play featured short</Button>
-              <Button id="hero-browse" href="#episodes" style={clearButton}>Explore episodes</Button>
-            </Row>
-          </Column>
-          <Column id="hero-caption" style={{ gap: 4 }}>
-            <Text style={labelStyle}>FEATURED · {clock(featured.duration)}</Text>
-            <Heading level={2} style={{ ...headingStyle, fontSize: 35, lineHeight: 1 }}>{featured.title}</Heading>
-            <Text style={{ fontSize: 13, color: "#e4dfd5" }}>{featured.species}</Text>
-          </Column>
-        </Section>
-
-        <Section id="episodes" style={sectionStyle}>
-          <Heading id="episode-heading" level={2} style={{ ...headingStyle, fontSize: 64, lineHeight: 0.95 }}>More from the wild</Heading>
-          <Row id="episode-grid" style={{ gap: 22 }}>
-            {episodes.map((item) => (
-              <Column key={item.slug} id={"episode-" + item.slug} style={{ gap: 0, backgroundColor: "#1a1917" }}>
-                <Image id={"poster-" + item.slug} src={item.poster} alt={item.posterAlt} style={{ width: "100%" }} />
-                <Button id={"play-" + item.slug} href={item.video} style={clearButton}>Play {item.title}</Button>
-                <Column id={"episode-copy-" + item.slug} style={{ gap: 6 }}>
-                  <Text style={labelStyle}>{item.habitat.toUpperCase()} · {clock(item.duration)}</Text>
-                  <Heading level={3} style={{ ...headingStyle, fontSize: 38, lineHeight: 1 }}>{item.title}</Heading>
-                  <Text style={{ fontSize: 15, color: "#d0cabf" }}>{item.hook}</Text>
-                </Column>
-              </Column>
-            ))}
-          </Row>
-        </Section>
-
-        <Section id="field-notes" style={{ ...sectionStyle, backgroundColor: "#1e1c18" }}>
-          <Heading level={2} style={{ ...headingStyle, fontSize: 64, lineHeight: 0.95 }}>Field notes</Heading>
-          <Row id="notes-grid" style={{ gap: 28 }}>
-            {all.map((item) => (
-              <Column key={item.slug} id={"note-" + item.slug} style={{ gap: 8 }}>
-                <Text style={labelStyle}>{item.scientificName}</Text>
-                <Heading level={3} style={{ ...headingStyle, fontSize: 32, lineHeight: 1 }}>{item.species}</Heading>
-                <Text style={{ fontSize: 15, lineHeight: 1.55, color: "#d0cabf" }}>{item.fact}</Text>
-                <Button id={"fact-" + item.slug} href={item.factSource} style={clearButton}>{item.species} fact source</Button>
-              </Column>
-            ))}
-          </Row>
-        </Section>
-
-        <Section id="page-footer" style={sectionStyle}>
-          <Row id="footer-row" style={{ alignItems: "center", justifyContent: "space-between", border: { top: "1px solid " + border }, gap: 14 }}>
-            <Button id="footer-brand" href="#masthead" style={clearButton}>{brand}</Button>
-            <Button id="footer-top" href="#masthead" style={clearButton}>Back to top ↑</Button>
-          </Row>
-        </Section>
-
-        <Html id="players">
-          {all.map((item, index) => (
-            <dialog key={item.slug} id={"film-" + item.slug}
-              aria-labelledby={"film-title-" + item.slug}
-              data-trigger={"play-" + item.slug} data-featured={index === 0 ? "true" : undefined}>
-              <div className="player-header">
-                <div>
-                  <p className="player-label">{item.species} · {clock(item.duration)}</p>
-                  <h2 id={"film-title-" + item.slug}>{item.title}</h2>
-                </div>
-                <form method="dialog"><button className="player-close" aria-label="Close player" autoFocus>×</button></form>
-              </div>
-              <video controls playsInline preload="none" poster={item.poster} aria-label={item.title}>
-                <source src={item.video} type="video/mp4" />
-                {item.captionFile && <track kind="captions" srcLang="en" label="English" src={item.captionFile} />}
-                <a href={item.video}>Open the MP4</a>
-              </video>
-              <div role="status" className="player-status">
-                <p className="player-error" hidden>Couldn’t play this clip. <a href={item.video}>Open the MP4 directly</a>.</p>
-              </div>
-              <p className="player-hook">{item.hook}</p>
-              {item.videoDescription && (
-                <details className="player-description">
-                  <summary>Video description</summary>
-                  <p>{item.videoDescription}</p>
-                </details>
-              )}
-              <p className="player-fact">{item.fact} <a href={item.factSource}>{item.species} fact source</a></p>
-              <div className="player-credits">
-                <p>Footage: <a href={item.clipSource}>{item.clipCredit}</a> · <a href={item.clipLicenseUrl}>{item.clipLicense}</a>{item.clipEdits ? " · " + item.clipEdits : null}</p>
-                <p>Poster: <a href={item.photoSource}>{item.photoCredit}</a> · <a href={item.photoLicenseUrl}>{item.photoLicense}</a>{item.photoEdits ? " · " + item.photoEdits : null}</p>
-              </div>
-            </dialog>
-          ))}
+function WatchPage({ series, item, next, position, count }: { series: Series; item: Episode; next?: Episode; position: number; count: number }) {
+  const file = "../films/" + item.slug;
+  const length = timeline(item);
+  return <Section id="watch" style={shell}>
+    <Row id="watch-layout" style={{ gap: 48 }}>
+      <Column id="screen-column" style={{ gap: 0 }}>
+        <Html>
+          <div className="screen">
+            <video id="film" controls playsInline preload="metadata" poster={file + "-cover.jpg"} aria-label={item.title}>
+              <source src={file + ".mp4"} type="video/mp4" />
+              {item.captionFile && <track kind="captions" srcLang="en" label="English" src={file + ".vtt"} />}
+              <a href={file + ".mp4"}>Open the film</a>
+            </video>
+            <button type="button" id="start" aria-label={"Play " + item.title} hidden>▶</button>
+            <div id="end-screen" hidden>
+              {next && <a href={next.slug + ".html?play=1"}>Next · {next.title} →</a>}
+              <button type="button" id="replay">Replay film</button>
+            </div>
+          </div>
+          <p id="media-error" role="status" hidden>Playback failed. <a href={file + ".mp4"}>Open the MP4 directly</a>.</p>
         </Html>
-      </Page>
-    );
+      </Column>
+      <Column id="watch-details" style={{ gap: 0 }}>
+        <Text id="watch-meta" style={label}>FILM {position} OF {count} · {runtime(length.total)} · {item.habitat.toUpperCase()}</Text>
+        <Heading id="watch-title" level={1} style={{ ...display, fontSize: 85 }}>{item.title}</Heading>
+        <Text id="watch-teaser">{item.hook}</Text>
+        <Column id="watch-note" style={{ gap: 8 }}>
+          <Text style={label}>FIELD NOTE · {item.scientificName}</Text>
+          <Heading level={2} style={{ ...display, fontSize: 35 }}>{item.species}</Heading>
+          <Text>{item.fact}</Text>
+          <Button href={item.factSource} style={link}>{item.factSourceLabel ? "Read the field note source at " + item.factSourceLabel : "Read the species source"}</Button>
+        </Column>
+        {next && <Column id="next-episode" style={{ gap: 5 }}>
+          <Text style={label}>UP NEXT · {runtime(timeline(next).total)}</Text>
+          <Button id="next" href={next.slug + ".html?play=1"} style={link}>{next.title} →</Button>
+          <Html><label id="auto-label" hidden><input type="checkbox" id="auto-next" /> Play next automatically</label></Html>
+        </Column>}
+        <Html>
+          <div className="downloads">
+            <a href={file + ".mp4"} download={item.slug + ".mp4"}>Download portrait film ↓</a>
+            <a href={file + "-credits.txt"} download>Publishing credits ↓</a>
+          </div>
+          <details className="film-notes">
+            <summary>Transcript and credits</summary>
+            {item.videoDescription && <p>{item.videoDescription}</p>}
+            <ol>
+              {item.comedyCues.length === 0 && <li><time>0:00</time> {item.hook}</li>}
+              {item.comedyCues.map(cue => <li key={cue.at}><time>{runtime(Math.floor(cue.at))}</time> {cue.speaker && <strong>{cue.speaker} · </strong>}{cue.text}</li>)}
+              <li><time>{runtime(Math.floor(length.action))}</time> {item.fact}</li>
+            </ol>
+            {item.captionFile && <p><a href={file + ".vtt"}>English captions (WebVTT)</a></p>}
+            <Credit name="Footage" credit={creditFor(item, series.originalMediaOwner, "clip")} />
+            <Credit name="Field-note image" credit={creditFor(item, series.originalMediaOwner, "photo")} />
+            {item.soundtrack && <p><strong>Music</strong>{" "}{item.soundtrack.title} by {item.soundtrack.artist} · <a href={item.soundtrack.licenseUrl}>{item.soundtrack.license}</a>
+              {item.soundtrack.note && " · " + item.soundtrack.note}
+              {item.soundtrack.source && <>{" "}<a href={item.soundtrack.source}>Music source</a></>}
+            </p>}
+            {item.filmLicense && <p><strong>Finished film</strong>{" "}<a href={item.filmLicense.url}>{item.filmLicense.name}</a></p>}
+          </details>
+        </Html>
+      </Column>
+    </Row>
+  </Section>;
+}
+
+const pageFields = { ...seriesFields, watchSlug: prop.text({ label: "Episode to screen" }) };
+
+export const Anili = template<typeof pageFields>({
+  id: "anili.WildlifeShorts", label: "Anili wildlife shorts", version: "1.1.0", root: "Page",
+  description: "A wildlife comedy series with individual screening and publishing pages.",
+  guidance: "Time each line to something the animal actually does. Attribute the media and source the field note.",
+  fields: pageFields,
+  // JSON imports widen the framing choice to string. The build checks the sample against these fields.
+  example: sample as FieldInputs<typeof pageFields>,
+  render(series) {
+    const films = [series.featured, ...series.episodes];
+    const index = films.findIndex(film => film.slug === series.watchSlug);
+    const item = films[index];
+    const home = item ? "../index.html" : "";
+    return <Page title={item ? item.title + " — " + series.brand : series.brand + " — Wildlife comedy shorts"}
+      description={item?.hook ?? series.intro} lang="en" width={1440}
+      style={{ backgroundColor: paper, color: ink, fontFamily: sans, gap: 0 }}>
+      <Section id="masthead" style={shell}>
+        <Row id="masthead-row" style={{ alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+          <Button id="brand" href={home || "#masthead"} style={link}>{series.brand}</Button>
+          <Row id="masthead-nav" style={{ gap: 26 }}>
+            <Button href={home + "#episodes"} style={link}>Films</Button>
+            <Button href={home + "#field-notes"} style={link}>Field notes</Button>
+          </Row>
+        </Row>
+      </Section>
+      {item
+        ? <WatchPage series={series} item={item} next={films[index + 1]} position={index + 1} count={films.length} />
+        : <Library series={series} films={films} />}
+      <Section id="page-footer" style={shell}>
+        <Row id="footer-row" style={{ alignItems: "center", justifyContent: "space-between", gap: 18 }}>
+          <Text id="footer-brand" style={{ fontWeight: 700 }}>{series.brand}</Text>
+          <Button href={home + "#episodes"} style={link}>All films ↑</Button>
+        </Row>
+      </Section>
+    </Page>;
   },
 });
-
-export type AniliValues = TemplateProps<typeof Anili>;

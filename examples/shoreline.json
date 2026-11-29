@@ -1,0 +1,122 @@
+{
+  "brand": "Wilder Side Studio",
+  "headline": "Unexpected encounters",
+  "accent": "by the shoreline.",
+  "intro": "A field journal from the waterline. Two short films follow the animals that make a living along the shore.",
+  "posterFocus": {
+    "x": 50,
+    "y": 33
+  },
+  "featured": {
+    "slug": "sea-otter",
+    "title": "The wake test",
+    "species": "Sea otter",
+    "scientificName": "Enhydra lutris",
+    "habitat": "At sea",
+    "duration": 16,
+    "hook": "A sea otter leaves a wider trail than its director bargained for.",
+    "comedyCues": [
+      {
+        "at": 0,
+        "speaker": "Director",
+        "text": "Give me one clean line through the water."
+      },
+      {
+        "at": 5.2,
+        "speaker": "Director",
+        "text": "Apparently we’re doing a V."
+      }
+    ],
+    "videoDescription": "A sea otter swims on the surface of blue water, leaving a widening V-shaped wake behind it.",
+    "fact": "Sea otters rely on dense, clean fur to trap insulating air against their skin.",
+    "factSource": "https://www.nps.gov/kefj/learn/nature/sea-otter.htm",
+    "factSourceLabel": "National Park Service",
+    "video": "assets/sea-otter.mp4",
+    "clipCredit": "Gail’s Pictures",
+    "clipSource": "https://commons.wikimedia.org/wiki/File:Sea_otter._Enhydra_lutris_video.webm",
+    "clipLicense": "CC BY 2.0",
+    "clipLicenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+    "clipEdits": "Excerpt, silent",
+    "edit": {
+      "start": 4.1,
+      "end": 12.6,
+      "focusX": 42,
+      "endFocusX": 52,
+      "framing": "square"
+    },
+    "filmLicense": {
+      "name": "CC BY 2.0",
+      "url": "https://creativecommons.org/licenses/by/2.0/"
+    }
+  },
+  "episodes": [
+    {
+      "slug": "atlantic-puffin",
+      "title": "The cliff inspector",
+      "species": "Atlantic puffin",
+      "scientificName": "Fratercula arctica",
+      "habitat": "On the coast",
+      "duration": 14,
+      "hook": "A puffin has a few professional opinions about the edge of this cliff.",
+      "comedyCues": [
+        {
+          "at": 0,
+          "speaker": "Cliff inspector",
+          "text": "Health and safety sent me."
+        },
+        {
+          "at": 3.85,
+          "speaker": "Cliff inspector",
+          "text": "This edge is perfectly stabl—"
+        },
+        {
+          "at": 7.05,
+          "speaker": "Cliff inspector",
+          "text": "I’ll finish the report downstairs."
+        }
+      ],
+      "videoDescription": "An Atlantic puffin shuffles along a grassy ledge, then slips down past the edge and out of view.",
+      "fact": "Atlantic puffins nest in burrows or rock crevices on coastal breeding colonies.",
+      "factSource": "https://www.rspb.org.uk/birds-and-wildlife/puffin",
+      "factSourceLabel": "RSPB",
+      "poster": "assets/atlantic-puffin.webp",
+      "posterAlt": "An Atlantic puffin with a brightly colored beak",
+      "video": "assets/atlantic-puffin.mp4",
+      "clipCredit": "Grantus4504",
+      "clipSource": "https://commons.wikimedia.org/wiki/File:Puffin_falls_off_cliff.ogv",
+      "clipLicense": "CC BY-SA 3.0",
+      "clipLicenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "photoCredit": "Charles J. Sharp",
+      "photoSource": "https://commons.wikimedia.org/wiki/File:Atlantic_puffin_(Fratercula_arctica_arctica)_Flatey.jpg",
+      "photoLicense": "CC BY-SA 4.0",
+      "photoLicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "clipEdits": "Re-encoded, silent",
+      "photoEdits": "Resized",
+      "edit": {
+        "start": 5,
+        "end": 13.95,
+        "focusX": 68,
+        "framing": "square",
+        "endFocusX": 74
+      },
+      "posterFocus": {
+        "x": 43,
+        "y": 25
+      },
+      "soundtrack": {
+        "file": "assets/scores/inspection-rounds.m4a",
+        "title": "Inspection rounds",
+        "artist": "Anili",
+        "license": "MIT",
+        "licenseUrl": "https://github.com/Agozie180/Anili/blob/main/LICENSE",
+        "note": "Instrument samples from Versilian Studios Chamber Orchestra 2 Community Edition (CC0).",
+        "source": "https://github.com/sgossner/VSCO-2-CE"
+      },
+      "captionFile": "assets/atlantic-puffin.vtt",
+      "filmLicense": {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+      }
+    }
+  ]
+}

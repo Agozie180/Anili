@@ -4,46 +4,110 @@ import { cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promi
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import ffmpeg from "ffmpeg-static";
+import ffprobe from "@ffprobe-installer/ffprobe";
 
 const project = fileURLToPath(new URL("..", import.meta.url));
 
-test("a rebuild removes unused media and a failed build preserves the last preview", async () => {
+test("publishes a cut with audio and captions, reuses finished films, and preserves the release after an error", async () => {
   const fixture = await mkdtemp(join(project, ".anili-build-test-"));
   try {
-    for (const file of ["src", "public", "package.json", "tsconfig.json", "episodes.json"]) {
+    for (const file of ["src", "public", "package.json", "package-lock.json", "tsconfig.json", "episodes.json", "LICENSE"]) {
       await cp(join(project, file), join(fixture, file), { recursive: true });
     }
-
-    const build = (...args) => spawnSync(process.execPath, ["--import", "tsx", "src/build.tsx", ...args], {
-      cwd: fixture,
-      encoding: "utf8",
-    });
-    const initial = build();
-    assert.equal(initial.status, 0, initial.stderr);
-
+    const build = () => spawnSync(process.execPath, ["--import", "tsx", "src/build.tsx", "edition.json"], { cwd: fixture, encoding: "utf8" });
     const values = JSON.parse(await readFile(join(fixture, "episodes.json"), "utf8"));
-    values.episodes = [values.episodes[1]];
-    delete values.featured.videoDescription;
-    values.featured.captionFile = "assets/captions.vtt";
-    await writeFile(join(fixture, "public", values.featured.captionFile), "WEBVTT\n");
-    const alternate = join(fixture, "alternate.json");
-    await writeFile(alternate, JSON.stringify(values));
-    const rebuilt = build(alternate);
-    assert.equal(rebuilt.status, 0, rebuilt.stderr);
-    const output = join(fixture, "dist");
-    const page = await readFile(join(output, "index.html"), "utf8");
-    assert.match(page, /<track kind="captions"[^>]+assets\/captions\.vtt/);
-    await stat(join(output, values.featured.captionFile));
-    await assert.rejects(stat(join(output, "assets", "sea-otter.mp4")), { code: "ENOENT" });
+    const media = join(fixture, "public", "assets");
+    const clip = spawnSync(ffmpeg, ["-v","error","-f","lavfi","-i","testsrc2=s=320x180:r=24:d=3",
+      "-f","lavfi","-i","sine=frequency=440:duration=3","-c:v","libx264","-c:a","aac","-shortest", join(media,"fixture.mp4")], {encoding:"utf8"});
+    assert.equal(clip.status, 0, clip.stderr);
+    const music = spawnSync(ffmpeg, ["-v","error","-f","lavfi","-i","sine=frequency=880:duration=0.35",join(media,"music.wav")], {encoding:"utf8"});
+    assert.equal(music.status, 0, music.stderr);
+    await writeFile(join(media, "fixture.vtt"), "WEBVTT\n\n00:00.100 --> 00:01.100\nOpening words\n\n00:02.100 --> 00:02.900\nClosing words\n");
+    // The creator owns this test film. The build extracts a poster and reuses the footage credit.
+    values.originalMediaOwner = "Test studio";
+    values.featured = {
+      slug:"fixture", title:"A quick look", species:"Test animal", scientificName:"Example", habitat:"On land",
+      hook:"A short test film.", duration:3, video:"assets/fixture.mp4", captionFile:"assets/fixture.vtt",
+      soundtrack: { file:"assets/music.wav", title:"Intro cue", artist:"Test studio", license:"CC0", licenseUrl:"https://creativecommons.org/publicdomain/zero/1.0/" },
+      edit:{start:0.5,end:2.5,focusX:45,endFocusX:60},
+      comedyCues:[{at:0,text:"First line"},{at:1,text:"Second line"}],
+      fact:"This is a test field note.", factSource:"https://example.org/field-note",
+    };
+    const legacy = {
+      ...values.featured, slug: "legacy-short", title: "Second film", duration: 2,
+      clipCredit: "Test studio", clipSource: "https://example.org/clip",
+      clipLicense: "CC0", clipLicenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    };
+    delete legacy.edit;
+    delete legacy.comedyCues;
+    delete legacy.captionFile;
+    delete legacy.soundtrack;
+    values.episodes = [legacy];
+    const save = () => writeFile(join(fixture, "edition.json"), JSON.stringify(values));
+    await save();
+    const first = build();
+    assert.equal(first.status, 0, first.stderr);
+    const out = join(fixture, "dist");
+    const master = join(out, "films", "fixture.mp4");
+    const encoded = spawnSync(ffprobe.path, ["-v","error","-show_streams","-show_format","-of","json",master], {encoding:"utf8"});
+    assert.equal(encoded.status, 0, encoded.stderr);
+    const {streams, format} = JSON.parse(encoded.stdout);
+    assert.deepEqual(streams.map(s => s.codec_name), ["h264","aac","mov_text"]);
+    assert.equal(streams[0].width, 1080);
+    assert.equal(streams[0].height, 1920);
+    assert.ok(Math.abs(Number(format.duration) - 6) < 0.1);
+    assert.match(format.tags.comment, /Footage by Test studio/);
+    assert.match(format.tags.comment, /Music: Intro cue by Test studio/);
+    // The score begins at film time zero, even when the original shot starts half a second in.
+    const pcm = spawnSync(ffmpeg, ["-v","error","-i",master,"-map","0:a:0","-t","1","-ac","1","-ar","8000","-f","s16le","pipe:1"]);
+    assert.equal(pcm.status, 0, pcm.stderr.toString());
+    const peak = (start, end) => {
+      let highest = 0;
+      for (let i = start * 2; i < end * 2; i += 2) highest = Math.max(highest, Math.abs(pcm.stdout.readInt16LE(i)));
+      return highest;
+    };
+    assert.ok(peak(300, 2000) > 500, "the music plays at the start of the edit");
+    assert.ok(peak(5000, 7500) < 30, "the soundtrack replaces the source audio and tails into silence");
+    const originalAudio = spawnSync(ffprobe.path, ["-v","error","-select_streams","a","-show_entries","stream=codec_name","-of","csv=p=0",join(out,"films","legacy-short.mp4")], {encoding:"utf8"});
+    assert.equal(originalAudio.stdout.trim(), "aac", "editions without a soundtrack retain the source audio");
+    await assert.rejects(stat(join(out,"assets","fixture.mp4")), { code:"ENOENT" });
+    const captions = await readFile(join(out,"films","fixture.vtt"),"utf8");
+    assert.match(captions, /00:00:00.100 --> 00:00:01.100/);
+    assert.match(captions, /00:00:02.100 --> 00:00:02.900/, "replacement audio can have captions over the end card");
+    await stat(join(out,"films","fixture-still.jpg"));
+    const page = await readFile(join(out,"watch","fixture.html"),"utf8");
+    assert.match(page, /src="\.\.\/films\/fixture\.mp4"/);
+    assert.match(page, /<track kind="captions"[^>]+\.\.\/films\/fixture\.vtt/);
+    assert.match(page, /legacy-short\.html\?play=1/);
+    assert.match(await readFile(join(out,"index.html"),"utf8"), /watch\/fixture\.html/);
 
-    values.featured.video = "assets/not-a-file.mp4";
-    await mkdir(join(fixture, "public", values.featured.video));
-    await writeFile(alternate, JSON.stringify(values));
-    const failed = build(alternate);
-    assert.notEqual(failed.status, 0);
-    assert.match(failed.stderr, /Missing or empty file in public\//);
-    assert.equal(await readFile(join(output, "index.html"), "utf8"), page);
+    values.episodes = [];
+    await save();
+    const rebuilt = build();
+    assert.equal(rebuilt.status, 0, rebuilt.stderr);
+    assert.doesNotMatch(rebuilt.stdout, /Rendering portrait film/);
+    await assert.rejects(stat(join(out,"watch","legacy-short.html")), { code:"ENOENT" });
+    await assert.rejects(stat(join(out,"films","legacy-short.mp4")), { code:"ENOENT" });
+    const lastPage = await readFile(join(out,"watch","fixture.html"),"utf8");
+    assert.doesNotMatch(lastPage, /id="next"/);
+    const lastFilm = await readFile(master);
+
+    values.featured.comedyCues.reverse();
+    await save();
+    const invalid = build();
+    assert.notEqual(invalid.status, 0);
+    assert.match(invalid.stderr, /fixture: timed comedy lines must be in increasing order/);
+    values.featured.comedyCues.reverse();
+    values.featured.video = "assets/missing.mp4";
+    await mkdir(join(fixture,"public",values.featured.video));
+    await save();
+    const missing = build();
+    assert.notEqual(missing.status, 0);
+    assert.match(missing.stderr, /Missing or empty file in public/);
+    assert.equal(await readFile(join(out,"watch","fixture.html"),"utf8"), lastPage);
+    assert.deepEqual(await readFile(master), lastFilm);
   } finally {
-    await rm(fixture, { recursive: true, force: true });
+    await rm(fixture, {recursive:true,force:true});
   }
 });

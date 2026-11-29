@@ -16,9 +16,10 @@ const types = {
   ".woff2": "font/woff2",
   ".mp4": "video/mp4",
   ".vtt": "text/vtt; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
 };
 
-createServer(async (req, res) => {
+const server = createServer(async (req, res) => {
   const method = req.method;
   if (method !== "GET" && method !== "HEAD") {
     res.writeHead(405, { Allow: "GET, HEAD" }).end();
@@ -69,4 +70,8 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end();
   }
-}).listen(port, "127.0.0.1", () => console.log("Anili is available at http://127.0.0.1:" + port));
+});
+
+server.listen(port, "127.0.0.1", () => {
+  console.log("Anili is available at http://127.0.0.1:" + server.address().port);
+});

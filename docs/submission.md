@@ -6,18 +6,22 @@ Anili
 
 ## Project description
 
-Anili is a reusable web template for short animal comedy. A featured film and an episode grid pair quick wildlife clips with punchlines, sourced species facts, and media credits. The demo features a red fox, a sea otter, and an Atlantic puffin. Creators can swap in their own episodes by editing one JSON file.
+Anili turns real wildlife footage into a short comedy series. In *Ten thousand steps*, an American woodcock rocks back and forth to a plucked bass while its step counter gives it far too much credit. In *The cliff inspector*, a puffin's safety inspection goes downhill and the bassoon goes with it. A fox and a sea otter get their own films and scores.
 
-## GitHub repository
+Each episode builds to a portrait MP4 with the jokes embedded and a sourced wildlife fact on the final frame. The template also generates a watch page, captions when supplied, and a publishing credit sheet. A creator changes the footage, crop, score, writing and timing in JSON. A second coastal edition shows how the same templates work for a different series.
 
-https://github.com/Agozie180/Anili
+## Public repository field
+
+https://github.com/Agozie180/Anili/tree/series-studio
 
 ## Hyper Elements implementation
 
-Anili uses Hyper Elements' `template()` and typed `prop` fields to separate episode content from the page layout. Hyper Elements' `Page`, `Section`, `Row`, `Column`, `Heading`, `Text`, `Image`, and `Button` build the site. The build uses Hyper Elements' `render()` to generate the HTML. Its `Html` component adds a native video player for local MP4s.
+Hyper Elements typed properties describe the series, episode edits and comedy beats. Each beat and field note is a Hyper Elements Canvas drawn with `renderImage()` and composited onto the footage with FFmpeg. The same records feed the Hyper Elements Page template for the catalog and individual watch pages.
 
-## Before submitting
+## Preview
 
-Select **Hyper Elements Template Challenge** in the [official submission form](https://github.com/hyper-elements/hyper-elements/discussions/new?category=challenge-submissions). The repository must be public at submission. The README includes the preview and setup steps. The live preview field is optional.
+[Watch the woodcock film](https://github.com/Agozie180/Anili/blob/series-studio/docs/ten-thousand-steps.mp4?raw=true) · [All four films and credits](https://github.com/Agozie180/Anili/tree/series-studio#anili) · [Series screenshot](https://github.com/Agozie180/Anili/blob/series-studio/docs/preview.webp)
 
-[Challenge rules and deadline](https://github.com/hyper-elements/hyper-elements/discussions/209)
+## Entry form
+
+Use the **Hyper Elements Template Challenge** option in the [official submission form](https://github.com/hyper-elements/hyper-elements/discussions/new?category=challenge-submissions) after the repository is public. The optional hosted-preview field accepts a public deployment URL. [Rules and deadline](https://github.com/hyper-elements/hyper-elements/discussions/209)
