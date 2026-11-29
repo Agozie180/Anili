@@ -23,3 +23,11 @@ jobs:
           python3 -m zipfile -e "$RUNNER_TEMP/screening-room.zip" "$RUNNER_TEMP/anili-offline"
           npm run verify -- episodes.json "$RUNNER_TEMP/anili-offline"
       - run: npm run test:browser
+      - name: Verify the ZIP linked from the judge's guide
+        run: |
+          python3 -m zipfile -e docs/screening-room.zip "$RUNNER_TEMP/anili-judge"
+          npm run verify -- episodes.json "$RUNNER_TEMP/anili-judge"
+      - name: Build and verify the coastal edition
+        run: |
+          npm run build -- examples/shoreline.json
+          npm run verify -- examples/shoreline.json
