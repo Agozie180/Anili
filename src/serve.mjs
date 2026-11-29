@@ -15,6 +15,7 @@ const types = {
   ".png": "image/png",
   ".woff2": "font/woff2",
   ".mp4": "video/mp4",
+  ".pdf": "application/pdf",
   ".vtt": "text/vtt; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
 };
@@ -72,6 +73,11 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(port, "127.0.0.1", () => {
+server.once("error", error => {
+  if (error.code !== "EADDRINUSE" || process.env.PORT !== undefined) throw error;
+  server.listen(0, "127.0.0.1");
+});
+server.on("listening", () => {
   console.log("Anili is available at http://127.0.0.1:" + server.address().port);
 });
+server.listen(port, "127.0.0.1");

@@ -3,9 +3,56 @@ import { execFileSync } from "node:child_process";
 import { readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import ffprobe from "@ffprobe-installer/ffprobe";
-import { filmCues, frameRate, timeline } from "../src/catalog";
+import ffmpeg from "ffmpeg-static";
+import { extractImages, extractText, getDocumentProxy } from "unpdf";
+import { cueTime, filmCues, frameRate, timeline, type Episode } from "../src/catalog";
 import { readEdition } from "../src/edition";
 import { publishingCredits } from "../src/film";
+
+async function verifyCueSheet(stem: string, item: Episode) {
+  const cues = filmCues(item);
+  const bytesPerFrame = 270 * 480 * 3;
+  const select = cues.map(cue => "eq(n," + cue.frame + ")").join("+");
+  assert.ok(ffmpeg);
+  const frames = execFileSync(ffmpeg, ["-v", "error", "-i", stem + ".mp4", "-map", "0:v:0",
+    "-vf", "select='" + select + "',scale=270:480,format=rgb24", "-vsync", "0", "-threads", "1", "-f", "rawvideo", "pipe:1"],
+    { maxBuffer: bytesPerFrame * (cues.length + 1) });
+  assert.equal(frames.length, bytesPerFrame * cues.length, item.slug + " decoded cue frames");
+  const doc = await getDocumentProxy(new Uint8Array(await readFile(stem + "-cue-sheet.pdf")));
+  try {
+    const { text } = await extractText(doc);
+    let seen = 0;
+    for (const [index, page] of text.entries()) {
+      const images = await extractImages(doc, index + 1);
+      // A word such as "earthworms" may print as "earth-" and "worms" on separate lines.
+      const words = page.normalize("NFKC").replace(/-\r?\n/g, "").replace(/[-\u00ad]/g, "").replace(/\s+/g, " ");
+      let cursor = 0;
+      for (const image of images) {
+        const cue = cues[seen];
+        assert.ok(cue, item.slug + " extra PDF still");
+        const heading = cueTime(cue.frame) + " / FRAME " + cue.frame;
+        const start = words.indexOf(heading, cursor);
+        assert.ok(start >= 0, item.slug + " missing " + heading);
+        const line = cue.text.normalize("NFKC").replace(/[-\u00ad]/g, "").replace(/\s+/g, " ").trim();
+        const end = words.indexOf(line, start + heading.length);
+        assert.ok(end >= 0, item.slug + " missing cue text at frame " + cue.frame);
+        cursor = end + line.length;
+        assert.deepEqual([image.width, image.height, image.channels], [270, 480, 3]);
+        assert.equal(image.data.length, bytesPerFrame);
+        let difference = 0;
+        const offset = seen * bytesPerFrame;
+        for (let i = 0; i < image.data.length; i++) difference += Math.abs(image.data[i] - frames[offset + i]);
+        // The PDF contains JPEGs. Allow their compression error against the decoded RGB frames.
+        assert.ok(difference / bytesPerFrame < 9, item.slug + " PDF still differs from frame " + cue.frame);
+        seen++;
+      }
+    }
+    assert.equal(seen, cues.length, item.slug + " PDF cue count");
+    return seen;
+  } finally {
+    await doc.destroy();
+  }
+}
 
 const [edition = "episodes.json", folder = "dist"] = process.argv.slice(2);
 const series = await readEdition(resolve(edition));
@@ -34,10 +81,12 @@ for (const item of [series.featured, ...series.episodes]) {
   const page = await readFile(join(folder, "watch", item.slug + ".html"), "utf8");
   const links = Array.from(page.matchAll(/data-seek="([\d.]+)"/g), match => Math.floor(Number(match[1]) * frameRate));
   assert.deepEqual(links, filmCues(item).map(cue => cue.frame), item.slug + " transcript frames");
+  assert.ok(page.includes('href="../films/' + item.slug + '-cue-sheet.pdf"'), item.slug + " watch-page PDF link");
+  const cueSheetStills = await verifyCueSheet(stem, item);
   rows.push({
     film: item.title, source: sourceSize, frames: Number(picture.nb_frames),
     seconds: +(Number(picture.nb_frames) / frameRate).toFixed(3), bytes: (await stat(file)).size,
-    audio: audio?.codec_name ?? "silent", captions: captions?.codec_name ?? "none", transcriptLinks: links.length,
+    audio: audio?.codec_name ?? "silent", captions: captions?.codec_name ?? "none", transcriptLinks: links.length, cueSheetStills,
   });
 }
 console.table(rows);

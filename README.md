@@ -2,6 +2,8 @@
 
 **Click a line in the transcript and the film pauses on the first frame carrying that joke.** Anili is a Hyper Elements template for wildlife editors. A woodcock rocks in place while its step counter congratulates it. A puffin inspects a cliff just as the ground gives way. The writing, music and field note travel with the downloadable portrait film.
 
+[Judge’s guide · Screen the puffin film and check its cue sheet](judge.md)
+
 <p align="center">
   <a href="docs/the-cliff-inspector.mp4">
     <picture>
@@ -52,6 +54,7 @@ Open the local series at `http://127.0.0.1:4173/`. The first build encodes the f
 | --- | --- |
 | `dist/films/<slug>.mp4` | A 1080 × 1920, 24 fps H.264 film with the on-screen writing, the original audio or chosen score, and a closing field note that names its source. |
 | `dist/films/<slug>-credits.txt` | Copy for a post, including footage and image attribution, licenses, edits and the field-note source. Credits also appear in the MP4 metadata. |
+| `dist/films/<slug>-cue-sheet.pdf` | An editor’s printout with the first encoded frame of each line, its timecode and the lettering size and line count measured on the film Canvas. |
 | `dist/watch/<slug>.html` | A direct episode link with native playback, transcript, source links, film download and the next episode. Viewers can opt into continuous play. |
 | `dist/index.html` | The series cover, film catalog and field notes. |
 
@@ -101,6 +104,10 @@ flowchart LR
     H --> I[Watch page and transcript]
     B --> J[Publishing credits]
     J --> E
+    D --> K[layoutImage measures the lettering]
+    G --> L[Stills at the cue frames]
+    K --> M[Hyper Elements Document and renderPdf]
+    L --> M
 ~~~
 
 | Component | Responsibility |
@@ -108,6 +115,7 @@ flowchart LR
 | [Episode schema](src/catalog.ts) | Hyper Elements `prop` fields describe the editable record. One frame timeline drives both the writing in the film and the transcript timecodes. |
 | [Film renderer](src/film.tsx) | `Canvas`, `Column`, `Heading` and `Text` lay out the title, each line and the field note. `renderImage()` produces the transparent graphics. FFmpeg combines those graphics with the recorded animal and the audio. |
 | [Web template](src/anili.tsx) | `template()` and `Page` generate the catalog and screening pages. A transcript link seeks inside the first frame that displays its line. |
+| [Cue sheet](src/cue-sheet.tsx) | `layoutImage()` measures each line on the film Canvas. A `Document` pairs the measurements with decoded stills, repeats the title and media credits across pages, and writes a PDF with `renderPdf()`. |
 | [Publisher](src/build.tsx) | The build validates edits and stages the series before replacing the previous release. |
 
 ## Verify the result

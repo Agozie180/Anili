@@ -1,7 +1,7 @@
 import { Button, Column, Heading, Html, Image, Page, Row, Section, Span, Text, prop, type FieldInputs } from "@hyper-elements/react";
 import { template } from "@hyper-elements/react/template";
 import sample from "../episodes.json";
-import { creditFor, filmCues, frameRate, posterPath, runtime, seriesFields, timeline, type Episode, type Series } from "./catalog";
+import { creditFor, cueTime, filmCues, frameRate, posterPath, runtime, seriesFields, timeline, type Episode, type Series } from "./catalog";
 
 const paper = "#f5f1e7", ink = "#1c211d", orange = "#ffac75";
 const sans = "Instrument Sans, Arial, sans-serif", serif = "Instrument Serif, Georgia, serif";
@@ -107,7 +107,7 @@ function WatchPage({ series, item, next, position, count, captionData }: { serie
             <ol>
               {filmCues(item).map(cue => {
                 const seconds = cue.frame / frameRate;
-                const label = Math.floor(seconds / 60) + ":" + (seconds % 60).toFixed(2).padStart(5, "0");
+                const label = cueTime(cue.frame);
                 // Aim inside the frame so browser time rounding cannot show the preceding line.
                 const seek = ((cue.frame + 0.5) / frameRate).toFixed(6);
                 return <li key={cue.frame}>
@@ -142,6 +142,7 @@ function WatchPage({ series, item, next, position, count, captionData }: { serie
         <Html>
           <div className="downloads">
             <a href={file + ".mp4"} download={item.slug + ".mp4"}>Download portrait film ↓</a>
+            <a href={file + "-cue-sheet.pdf"}>Editor’s cue sheet (PDF)</a>
             <a href={file + "-credits.txt"} download>Publishing credits ↓</a>
           </div>
         </Html>

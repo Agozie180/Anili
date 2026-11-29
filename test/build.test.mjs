@@ -6,10 +6,11 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import ffmpeg from "ffmpeg-static";
 import ffprobe from "@ffprobe-installer/ffprobe";
+import { extractImages, extractText, getDocumentProxy } from "unpdf";
 
 const project = fileURLToPath(new URL("..", import.meta.url));
 
-test("publishes a cut with audio and captions, reuses finished films, and preserves the release after an error", async () => {
+test("publishes frame-matched films and cue sheets, reuses finished cuts, and keeps the last good release", async () => {
   const fixture = await mkdtemp(join(project, ".anili-build-test-"));
   try {
     for (const file of ["src", "public", "package.json", "package-lock.json", "tsconfig.json", "episodes.json", "LICENSE"]) {
@@ -67,6 +68,22 @@ test("publishes a cut with audio and captions, reuses finished films, and preser
     const brightArea = frame => crop.stdout.subarray(frame * 840, (frame + 1) * 840).filter(value => value > 85).length;
     assert.ok(brightArea(12) < 12, "frame 12 precedes the line requested at 0.501 seconds");
     assert.ok(brightArea(13) > 75, "frame 13 contains the authored line");
+    // The light field-note plate and its photo must appear together on the very first held frame.
+    const boundary = spawnSync(ffmpeg, ["-v", "error", "-i", master, "-vf",
+      "select='between(n,47,48)',crop=16:16:1040:1820,scale=1:1:flags=area,format=gray",
+      "-vsync", "0", "-threads", "1", "-f", "rawvideo", "pipe:1"]);
+    assert.equal(boundary.status, 0, boundary.stderr.toString());
+    assert.ok(boundary.stdout.length === 2 && boundary.stdout[0] < 100 && boundary.stdout[1] > 200, "field note starts on frame 48");
+    const sheetPath = join(out, "films", "fixture-cue-sheet.pdf");
+    const sheet = await readFile(sheetPath);
+    const exactFrame = spawnSync(ffmpeg, ["-v", "error", "-i", master, "-vf", "select='eq(n,13)',scale=270:480",
+      "-frames:v", "1", "-threads", "1", "-q:v", "3", "-c:v", "mjpeg", "-f", "image2pipe", "pipe:1"]);
+    assert.equal(exactFrame.status, 0, exactFrame.stderr.toString());
+    assert.ok(exactFrame.stdout.length && sheet.includes(exactFrame.stdout), "the PDF embeds the JPEG decoded from frame 13");
+    const legacyPdf = await getDocumentProxy(new Uint8Array(await readFile(join(out, "films", "legacy-short-cue-sheet.pdf"))));
+    const legacyText = (await extractText(legacyPdf)).text.join(" ").replace(/\s+/g, " ");
+    assert.ok(legacyText.includes("0:00.00 / FRAME 0 Test animal A short test film."), "older editions open with the teaser and species");
+    await legacyPdf.destroy();
     // The score begins at film time zero, even when the original shot starts half a second in.
     const pcm = spawnSync(ffmpeg, ["-v","error","-i",master,"-map","0:a:0","-t","1","-ac","1","-ar","8000","-f","s16le","pipe:1"]);
     assert.equal(pcm.status, 0, pcm.stderr.toString());
@@ -92,13 +109,18 @@ test("publishes a cut with audio and captions, reuses finished films, and preser
     assert.match(page, /href="\.\.\/films\/fixture\.vtt"/);
     assert.match(page, /legacy-short\.html\?play=1/);
     assert.match(page, /data-seek="0\.562500"/, "the transcript seeks inside frame 13");
+    assert.ok(page.includes('href="../films/fixture-cue-sheet.pdf"'));
     assert.match(await readFile(join(out,"index.html"),"utf8"), /watch\/fixture\.html/);
 
     values.episodes = [];
     await save();
+    await rm(sheetPath);
     const rebuilt = build();
     assert.equal(rebuilt.status, 0, rebuilt.stderr);
     assert.doesNotMatch(rebuilt.stdout, /Rendering portrait film/);
+    const lastSheet = await readFile(sheetPath);
+    assert.ok(lastSheet.includes(exactFrame.stdout), "rebuilding from the cached film restores the cue sheet");
+    await assert.rejects(stat(join(out, "films", "legacy-short-cue-sheet.pdf")), { code: "ENOENT" });
     await assert.rejects(stat(join(out,"watch","legacy-short.html")), { code:"ENOENT" });
     await assert.rejects(stat(join(out,"films","legacy-short.mp4")), { code:"ENOENT" });
     const lastPage = await readFile(join(out,"watch","fixture.html"),"utf8");
@@ -110,6 +132,7 @@ test("publishes a cut with audio and captions, reuses finished films, and preser
     const collision = build();
     assert.notEqual(collision.status, 0);
     assert.match(collision.stderr, /shares frame 13/);
+    assert.deepEqual(await readFile(sheetPath), lastSheet);
     assert.deepEqual(await readFile(master), lastFilm);
     assert.equal(await readFile(join(out,"watch","fixture.html"),"utf8"), lastPage);
     values.featured.comedyCues.pop();
@@ -128,6 +151,36 @@ test("publishes a cut with audio and captions, reuses finished films, and preser
     assert.match(missing.stderr, /Missing or empty file in public/);
     assert.equal(await readFile(join(out,"watch","fixture.html"),"utf8"), lastPage);
     assert.deepEqual(await readFile(master), lastFilm);
+
+    values.featured.video = "assets/fixture.mp4";
+    values.episodes = [{ ...legacy, video: "assets/unreadable.mp4" }];
+    await writeFile(join(media, "unreadable.mp4"), "incomplete media");
+    await save();
+    const interrupted = build();
+    assert.notEqual(interrupted.status, 0, "the second film fails after staging the first cue sheet");
+    assert.deepEqual(await readFile(sheetPath), lastSheet);
+    assert.deepEqual(await readFile(master), lastFilm);
+
+    values.episodes = [];
+    values.featured.comedyCues = Array.from({ length: 12 }, (_, i) => ({
+      at: (i + 1) / 12, text: "Line number " + (i + 1) + ".", speaker: "The editor",
+    }));
+    values.featured.fact = "Look again at the last frame. ".repeat(8) + "The field note ends.";
+    await save();
+    const longest = build();
+    assert.equal(longest.status, 0, longest.stderr);
+    const full = await getDocumentProxy(new Uint8Array(await readFile(sheetPath)));
+    const { text } = await extractText(full);
+    assert.equal(text.length, 4, "12 lines and a field note span four sheets");
+    assert.match(text[0], /0:00\.08\s*\/\s*FRAME 2/, "a cut can start before its first line");
+    const counts = [];
+    for (const [i, page] of text.entries()) {
+      assert.ok(page.includes("Sheet " + (i + 1) + " of 4"));
+      counts.push((await extractImages(full, i + 1)).length);
+    }
+    assert.deepEqual(counts, [4, 4, 4, 1]);
+    assert.ok(text[3].replace(/\s+/g, " ").includes(values.featured.fact), "the full 260-character field note is present");
+    await full.destroy();
   } finally {
     await rm(fixture, {recursive:true,force:true});
   }

@@ -62,6 +62,10 @@ export type Series = FieldValues<typeof seriesFields>;
 export type Episode = FieldValue<typeof episode>;
 
 export const frameRate = 24;
+export function cueTime(frame: number) {
+  const seconds = frame / frameRate;
+  return Math.floor(seconds / 60) + ":" + (seconds % 60).toFixed(2).padStart(5, "0");
+}
 export function firstFrameAt(seconds: number) {
   return Math.max(0, Math.ceil(seconds * frameRate - 1e-9));
 }

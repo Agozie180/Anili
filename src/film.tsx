@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import ffmpeg from "ffmpeg-static";
 import ffprobe from "@ffprobe-installer/ffprobe";
 import { Canvas, Column, Heading, Text } from "@hyper-elements/react";
-import { renderImage } from "@hyper-elements/react/image";
+import { layoutImage, renderImage, type ImageFont } from "@hyper-elements/react/image";
 import { creditFor, filmCues, frameRate, timeline, type Episode, type FilmCue, type Series } from "./catalog";
 
 const run = promisify(execFile);
@@ -15,6 +15,13 @@ const serif = "Instrument Serif", sans = "Instrument Sans";
 const width = 1080, height = 1920, copyY = 1190, headerHeight = 320;
 const small = { fontFamily: sans, fontSize: 30, fontWeight: 600, letterSpacing: 1.5, lineHeight: 1.1 } as const;
 const titleFit = { sizes: [100, 88, 76, 66, 56, 48], maxLines: 2 };
+export async function filmFonts(): Promise<ImageFont[]> {
+  return [
+    { family: sans, weight: 600, src: await readFile(join(fontDir, "instrument-sans.woff")) },
+    { family: serif, weight: 400, src: await readFile(join(fontDir, "instrument-serif.woff")) },
+  ];
+}
+
 function FilmFrame({ series, item, beat }: { series: Series; item: Episode; beat: FilmCue }) {
   const light = beat.note;
   const foreground = light ? "#1b211d" : "#fbf4e8";
@@ -30,13 +37,21 @@ function FilmFrame({ series, item, beat }: { series: Series; item: Episode; beat
     <Column style={{ height: copyY - headerHeight, flex: "none" }} />
     <Column style={{ height: height - copyY, flex: "none", backgroundColor: light ? "#f3eee1" : "transparent", padding: [62, 130, 60, 70], gap: 23 }}>
       <Text style={{ ...small, color: accent }}>{light ? "FIELD NOTE  /  " + item.species.toUpperCase() : (beat.speaker || item.species).toUpperCase()}</Text>
-      <Heading level={2} fit={{ sizes: light ? [64, 58, 52, 46, 40, 34] : [90, 79, 70, 60, 50], maxLines: light ? 7 : 4 }}
+      <Heading id="cue-line" level={2} fit={{ sizes: light ? [64, 58, 52, 46, 40, 34] : [90, 79, 70, 60, 50], maxLines: light ? 7 : 4 }}
         style={{ fontFamily: serif, fontWeight: 400, lineHeight: 1.03 }}>{beat.text || "\u00a0"}</Heading>
       <Text fit={{ sizes: [29, 26, 23], maxLines: 3 }} style={{ fontFamily: sans, fontWeight: 600, lineHeight: 1.15 }}>
         {light ? "Source · " + (item.factSourceLabel || new URL(item.factSource).hostname) + "    /    Image" : "Footage"} · {credit.author}
       </Text>
     </Column>
   </Canvas>;
+}
+
+export async function measureCue(series: Series, item: Episode, beat: FilmCue, fonts: ImageFont[]) {
+  const layout = await layoutImage(<FilmFrame series={series} item={item} beat={beat} />, { fonts });
+  const line = layout.nodes.find(node => node.id === "cue-line");
+  const fit = layout.fits.find(result => result.path === line?.path);
+  if (!line?.fontSize || !line.lines || !fit) throw new Error(item.slug + ": missing cue measurements at frame " + beat.frame);
+  return { fontSize: line.fontSize, lines: line.lines, fits: fit.chosen !== null };
 }
 
 export function publishingCredits(series: Series, item: Episode) {
@@ -87,7 +102,7 @@ export function trimCaptions(vtt: string, start: number, end: number) {
   return { text: output.join("\n\n") + "\n\n", cueCount };
 }
 
-async function transcode(args: string[], cwd: string) {
+export async function transcode(args: string[], cwd: string) {
   if (!ffmpeg) throw new Error("No FFmpeg binary for this platform. Set FFMPEG_BIN before installing ffmpeg-static.");
   await run(ffmpeg, ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], { cwd, windowsHide: true });
 }
@@ -120,10 +135,7 @@ export async function renderFilm(series: Series, item: Episode, sourceDir: strin
   if (!item.poster) {
     await transcode(["-ss", String(start), "-i", source, "-frames:v","1","-q:v","2",photo], work);
   }
-  const fonts = [
-    { family: sans, weight: 600, src: await readFile(join(fontDir, "instrument-sans.woff")) },
-    { family: serif, weight: 400, src: await readFile(join(fontDir, "instrument-serif.woff")) },
-  ];
+  const fonts = await filmFonts();
   const beats = filmCues(item);
   if (beats[0].frame > 0) beats.unshift({ frame: 0, text: "" });
   const listing = ["ffconcat version 1.0"];
@@ -164,7 +176,8 @@ export async function renderFilm(series: Series, item: Episode, sourceDir: strin
     filters.push("[cut]" + crop(height, focus) + "[framed]");
   }
   filters.push(
-    "[framed]tpad=stop_mode=clone:stop_duration=" + (total - action + 0.6) + "[action]",
+    // Give padded frames the same 24 fps clock as the plates, including the first held frame.
+    "[framed]tpad=stop_mode=clone:stop_duration=" + (total - action + 0.6) + ",settb=1/" + frameRate + ",setpts=N[action]",
     "[1:v]fps=" + frameRate + ",format=rgba,setsar=1[plates]",
     "[2:v]" + crop(copyY, String((item.posterFocus?.x ?? 50) / 100), (item.posterFocus?.y ?? 50) / 100) + "[photo]",
     "[action][photo]overlay=0:0:enable='gte(n," + noteFrame + ")'[picture]",

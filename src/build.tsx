@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { formatDiagnostics, render } from "@hyper-elements/react";
 import { Anili } from "./anili";
+import { renderCueSheet } from "./cue-sheet";
 import { readEdition } from "./edition";
 import { filmFiles, fontDir, renderFilm } from "./film";
 
@@ -70,11 +71,12 @@ try {
         reused = true;
       } catch { /* Re-render an incomplete previous export. */ }
     }
+    const work = await mkdtemp(join(staging, "episode-"));
     if (!reused) {
       console.log("Rendering portrait film: " + item.title);
-      const work = await mkdtemp(join(staging, "encode-"));
       await renderFilm(series, item, source, destination, work);
     }
+    await renderCueSheet(series, item, destination, work);
     const captions = item.captionFile ? (await readFile(join(destination, item.slug + ".vtt"))).toString("base64") : undefined;
     await writeFile(join(next, "watch", item.slug + ".html"), await page(item.slug, captions));
   }
@@ -91,4 +93,4 @@ try {
   if (!keepBackup) await rm(staging, { recursive: true, force: true });
 }
 
-console.log("Built " + films.length + " portrait films, watch pages and publishing credits in dist/.");
+console.log("Built " + films.length + " portrait films with watch pages, cue sheets and publishing credits in dist/.");

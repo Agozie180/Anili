@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -31,6 +32,11 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
     await page.waitForFunction(() => document.querySelector("video").currentTime > 0.1);
     const video = page.locator("video");
+    const sheetUrl = await page.getByRole("link", { name: "Editor’s cue sheet (PDF)" }).evaluate(a => a.href);
+    const sheet = await page.request.get(sheetUrl);
+    assert.equal(sheet.status(), 200);
+    assert.equal(sheet.headers()["content-type"], "application/pdf");
+    assert.equal((await sheet.body()).subarray(0, 5).toString(), "%PDF-");
     assert.deepEqual(await video.evaluate(v => [v.videoWidth, v.videoHeight]), [1080, 1920]);
     await page.locator("summary").click();
     const cue = page.locator(".cue-time").last();
@@ -42,6 +48,14 @@ try {
       return v.paused && !v.seeking && Math.abs(v.currentTime - target) < 0.01;
     }, seconds);
     await page.waitForFunction(() => document.querySelector(".film-notes li:last-child a").getAttribute("aria-current") === "time");
+    const notePixel = await video.evaluate(v => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      const context = canvas.getContext("2d");
+      context.drawImage(v, 1040, 1820, 16, 16, 0, 0, 1, 1);
+      return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
+    });
+    assert.ok(Math.min(...notePixel) > 200, "seeking to the field note displays its light text panel");
     await video.evaluate(v => v.play());
     await video.evaluate(v => { v.currentTime = v.duration - 0.3; });
     await page.locator("#end-screen").waitFor({ state: "visible" });
@@ -69,6 +83,8 @@ try {
   const direct = new URL(await offline.locator("#episode-grid a").first().getAttribute("href"), offline.url());
   direct.search = "";
   await offline.goto(direct.href);
+  const sheet = await offline.getByRole("link", { name: "Editor’s cue sheet (PDF)" }).evaluate(a => a.href);
+  assert.equal((await readFile(new URL(sheet))).subarray(0, 5).toString(), "%PDF-");
   assert.ok(await offline.locator("video").evaluate(v => v.paused), "a direct watch link waits for the viewer");
   await offline.locator("#start").press("Enter");
   await offline.waitForFunction(() => document.querySelector("video").currentTime > 0.1);
