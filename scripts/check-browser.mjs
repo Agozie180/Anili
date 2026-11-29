@@ -29,18 +29,19 @@ try {
     assert.ok(box && box.width >= 44 && box.height >= 44, "the episode card has a usable hit area");
     await card.click();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
-    await page.locator("#start").click();
     await page.waitForFunction(() => document.querySelector("video").currentTime > 0.1);
     const video = page.locator("video");
     assert.deepEqual(await video.evaluate(v => [v.videoWidth, v.videoHeight]), [1080, 1920]);
     await page.locator("summary").click();
     const cue = page.locator(".cue-time").last();
     const seconds = Number(await cue.getAttribute("data-seek"));
-    await cue.click();
+    assert.ok((await cue.boundingBox()).height >= 44, "the entire transcript line is a tap target");
+    await cue.locator("span").click();
     await page.waitForFunction(target => {
       const v = document.querySelector("video");
       return v.paused && !v.seeking && Math.abs(v.currentTime - target) < 0.01;
     }, seconds);
+    await page.waitForFunction(() => document.querySelector(".film-notes li:last-child a").getAttribute("aria-current") === "time");
     await video.evaluate(v => v.play());
     await video.evaluate(v => { v.currentTime = v.duration - 0.3; });
     await page.locator("#end-screen").waitFor({ state: "visible" });
@@ -49,10 +50,14 @@ try {
       const v = document.querySelector("video");
       return !v.paused && v.currentTime < 2;
     });
+    await page.locator(".cue-time").first().press("Enter");
+    await page.waitForFunction(() => document.querySelector(".cue-time").getAttribute("aria-current") === "time");
+    assert.equal(await page.locator('.cue-time[aria-current="time"]').count(), 1);
     const next = page.locator("#next");
     if (await next.count()) {
       const destination = await next.evaluate(a => a.href);
       await page.locator("#auto-next").check();
+      await video.evaluate(v => v.play());
       await video.evaluate(v => { v.currentTime = v.duration - 0.3; });
       await page.waitForURL(destination);
     }
@@ -61,9 +66,13 @@ try {
   }
   const offline = await browser.newPage({ offline: true });
   await offline.goto(pathToFileURL(resolve("dist/index.html")).href);
-  await offline.locator("#episode-grid a").first().click();
-  await offline.locator("#start").click();
+  const direct = new URL(await offline.locator("#episode-grid a").first().getAttribute("href"), offline.url());
+  direct.search = "";
+  await offline.goto(direct.href);
+  assert.ok(await offline.locator("video").evaluate(v => v.paused), "a direct watch link waits for the viewer");
+  await offline.locator("#start").press("Enter");
   await offline.waitForFunction(() => document.querySelector("video").currentTime > 0.1);
+  assert.equal(await offline.evaluate(() => document.activeElement.id), "film");
   const track = offline.locator("video track");
   if (await track.count()) {
     await track.evaluate(el => { el.track.mode = "showing"; });

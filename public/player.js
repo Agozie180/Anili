@@ -23,7 +23,10 @@ if (film) {
     });
   }
   start.hidden = false;
-  start.addEventListener("click", play);
+  start.addEventListener("click", () => {
+    play();
+    film.focus({ preventScroll: true });
+  });
   replay.addEventListener("click", () => {
     film.currentTime = 0;
     play();
@@ -34,6 +37,23 @@ if (film) {
     start.hidden = true;
   });
   film.addEventListener("seeking", () => { if (!film.ended) end.hidden = true; });
+  // A hidden metadata track follows native playback and scrubbing independently of captions.
+  function followTranscript() {
+    const links = Array.from(document.querySelectorAll(".cue-time[data-start]"));
+    if (!links.length || !window.VTTCue || !Number.isFinite(film.duration)) return;
+    const track = film.addTextTrack("metadata");
+    track.mode = "hidden";
+    links.forEach((link, index) => {
+      const endTime = Number(links[index + 1]?.dataset.start ?? film.duration);
+      const cue = new VTTCue(Number(link.dataset.start), endTime, "");
+      cue.onenter = () => link.setAttribute("aria-current", "time");
+      cue.onexit = () => link.removeAttribute("aria-current");
+      track.addCue(cue);
+    });
+  }
+  if (film.readyState >= HTMLMediaElement.HAVE_METADATA) followTranscript();
+  else film.addEventListener("loadedmetadata", followTranscript, { once: true });
+
   for (const link of document.querySelectorAll(".cue-time")) {
     link.addEventListener("click", event => {
       if (film.error || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;

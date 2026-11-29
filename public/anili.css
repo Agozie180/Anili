@@ -89,13 +89,20 @@ button, input { font: inherit; }
 #auto-label input { width:16px; height:16px; accent-color:var(--leaf); }
 .downloads { display:flex; flex-wrap:wrap; gap:10px 18px; margin:20px 0 16px; }
 .downloads a { color:var(--ink); font-size:14px; font-weight:650; text-underline-offset:4px; }
-.film-notes { font-size:14px; color:#394336; overflow-wrap:anywhere; }
+.film-notes { margin-bottom:16px; font-size:14px; color:#394336; overflow-wrap:anywhere; }
 .film-notes summary { width:fit-content; cursor:pointer; padding:6px 0; font-weight:600; }
 .film-notes p { margin: 8px 0; }
 .film-notes a { color: #563e2a; }
 .film-notes ol { list-style:none; padding:0; }
-.film-notes li { margin-bottom:5px; }
-.cue-time { display:inline-block; padding:4px 3px; margin-right:4px; font-variant-numeric:tabular-nums; font-weight:700; text-underline-offset:3px; }
+.film-notes .cue-time {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px; align-content: center;
+  min-height: 44px; padding: 7px 9px; border-inline-start: 3px solid transparent;
+  border-radius: 3px; color: inherit; text-decoration: none;
+}
+.cue-time time { color: #563e2a; font-variant-numeric: tabular-nums; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.cue-time span { text-wrap: pretty; }
+.cue-time:is(:hover, :focus-visible) { background: #e2e7d8; }
+.film-notes .cue-time[aria-current="time"] { border-inline-start-color: #ad4b25; background: var(--paper); }
 #page-footer { border-top: 1px solid var(--line); }
 #footer-brand { font-size:23px !important; }
 #footer-brand::before { width:9px; height:15px; }

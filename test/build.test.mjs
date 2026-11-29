@@ -45,7 +45,8 @@ test("publishes a cut with audio and captions, reuses finished films, and preser
     delete legacy.soundtrack;
     values.episodes = [legacy];
     const save = () => writeFile(join(fixture, "edition.json"), JSON.stringify(values));
-    await save();
+    // Windows editors can save an otherwise identical UTF-8 edition with a byte-order mark.
+    await writeFile(join(fixture, "edition.json"), "\uFEFF" + JSON.stringify(values));
     const first = build();
     assert.equal(first.status, 0, first.stderr);
     const out = join(fixture, "dist");

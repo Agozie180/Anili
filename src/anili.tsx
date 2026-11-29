@@ -48,7 +48,7 @@ function Library({ series, films }: { series: Series; films: Episode[] }) {
             <Heading level={3} style={{ ...display, fontSize: 38 }}>{item.title}</Heading>
             <Text style={{ fontSize: 15 }}>{item.hook}</Text>
           </Column>
-          <Button id={"play-" + item.slug} href={watch(item)} style={link}>Watch {item.title}</Button>
+          <Button id={"play-" + item.slug} href={watch(item) + "?play=1"} style={link}>Watch {item.title}</Button>
         </Column>)}
       </Row>
     </Section>
@@ -100,6 +100,34 @@ function WatchPage({ series, item, next, position, count, captionData }: { serie
         <Text id="watch-meta" style={label}>FILM {position} OF {count} · {runtime(length.total)} · {item.habitat.toUpperCase()}</Text>
         <Heading id="watch-title" level={1} style={{ ...display, fontSize: 85 }}>{item.title}</Heading>
         <Text id="watch-teaser">{item.hook}</Text>
+        <Html>
+          <details className="film-notes">
+            <summary>Transcript and credits</summary>
+            {item.videoDescription && <p>{item.videoDescription}</p>}
+            <ol>
+              {filmCues(item).map(cue => {
+                const seconds = cue.frame / frameRate;
+                const label = Math.floor(seconds / 60) + ":" + (seconds % 60).toFixed(2).padStart(5, "0");
+                // Aim inside the frame so browser time rounding cannot show the preceding line.
+                const seek = ((cue.frame + 0.5) / frameRate).toFixed(6);
+                return <li key={cue.frame}>
+                  <a className="cue-time" data-start={seconds.toFixed(6)} data-seek={seek} href={file + ".mp4#t=" + seek} aria-label={"Jump to " + label + " · " + cue.text}>
+                    <time dateTime={"PT" + seconds.toFixed(6) + "S"}>{label}</time>
+                    <span>{cue.speaker && <strong>{cue.speaker} · </strong>}{cue.text}</span>
+                  </a>
+                </li>;
+              })}
+            </ol>
+            {item.captionFile && <p><a href={file + ".vtt"}>English captions (WebVTT)</a></p>}
+            <Credit name="Footage" credit={creditFor(item, series.originalMediaOwner, "clip")} />
+            <Credit name="Field-note image" credit={creditFor(item, series.originalMediaOwner, "photo")} />
+            {item.soundtrack && <p><strong>Music</strong>{" "}{item.soundtrack.title} by {item.soundtrack.artist} · <a href={item.soundtrack.licenseUrl}>{item.soundtrack.license}</a>
+              {item.soundtrack.note && " · " + item.soundtrack.note}
+              {item.soundtrack.source && <>{" "}<a href={item.soundtrack.source}>Music source</a></>}
+            </p>}
+            {item.filmLicense && <p><strong>Finished film</strong>{" "}<a href={item.filmLicense.url}>{item.filmLicense.name}</a></p>}
+          </details>
+        </Html>
         <Column id="watch-note" style={{ gap: 8 }}>
           <Text style={label}>FIELD NOTE · {item.scientificName}</Text>
           <Heading level={2} style={{ ...display, fontSize: 35 }}>{item.species}</Heading>
@@ -116,31 +144,6 @@ function WatchPage({ series, item, next, position, count, captionData }: { serie
             <a href={file + ".mp4"} download={item.slug + ".mp4"}>Download portrait film ↓</a>
             <a href={file + "-credits.txt"} download>Publishing credits ↓</a>
           </div>
-          <details className="film-notes">
-            <summary>Transcript and credits</summary>
-            {item.videoDescription && <p>{item.videoDescription}</p>}
-            <ol>
-              {filmCues(item).map(cue => {
-                const seconds = cue.frame / frameRate;
-                const label = Math.floor(seconds / 60) + ":" + (seconds % 60).toFixed(2).padStart(5, "0");
-                // Aim inside the frame so browser time rounding cannot show the preceding line.
-                const seek = ((cue.frame + 0.5) / frameRate).toFixed(6);
-                return <li key={cue.frame}>
-                  <a className="cue-time" data-seek={seek} href={file + ".mp4#t=" + seek} aria-label={"Jump to " + label + " · " + cue.text}>
-                    <time dateTime={"PT" + seconds.toFixed(6) + "S"}>{label}</time>
-                  </a>{" "}{cue.speaker && <strong>{cue.speaker} · </strong>}{cue.text}
-                </li>;
-              })}
-            </ol>
-            {item.captionFile && <p><a href={file + ".vtt"}>English captions (WebVTT)</a></p>}
-            <Credit name="Footage" credit={creditFor(item, series.originalMediaOwner, "clip")} />
-            <Credit name="Field-note image" credit={creditFor(item, series.originalMediaOwner, "photo")} />
-            {item.soundtrack && <p><strong>Music</strong>{" "}{item.soundtrack.title} by {item.soundtrack.artist} · <a href={item.soundtrack.licenseUrl}>{item.soundtrack.license}</a>
-              {item.soundtrack.note && " · " + item.soundtrack.note}
-              {item.soundtrack.source && <>{" "}<a href={item.soundtrack.source}>Music source</a></>}
-            </p>}
-            {item.filmLicense && <p><strong>Finished film</strong>{" "}<a href={item.filmLicense.url}>{item.filmLicense.name}</a></p>}
-          </details>
         </Html>
       </Column>
     </Row>
