@@ -2,6 +2,16 @@
 
 **Click a line in the transcript and the film pauses on the first frame carrying that joke.** Anili is a Hyper Elements template for wildlife editors. A woodcock rocks in place while its step counter congratulates it. A puffin inspects a cliff just as the ground gives way. The writing, music and field note travel with the downloadable portrait film.
 
+<p align="center">
+  <a href="docs/the-cliff-inspector.mp4">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="public/assets/atlantic-puffin.webp">
+      <source media="(max-width: 600px)" srcset="docs/the-cliff-inspector-preview-mobile.webp">
+      <img src="docs/the-cliff-inspector-preview.gif" alt="Play The cliff inspector. The puffin slips as “I’ll finish the report downstairs” appears, followed by the RSPB field note.">
+    </picture>
+  </a>
+</p>
+
 Built for the November 2026 Hyper Elements Template Challenge, one open competition with five $100 awards and a $500 total pool. [Official brief](https://github.com/hyper-elements/hyper-elements/discussions/209)
 
 [![Check template](https://github.com/Agozie180/Anili/actions/workflows/check.yml/badge.svg?branch=series-studio)](https://github.com/Agozie180/Anili/actions/workflows/check.yml?query=branch%3Aseries-studio)
