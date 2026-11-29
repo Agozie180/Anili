@@ -8,7 +8,8 @@
     "start": "npm run build && node src/serve.mjs",
     "check": "tsc --noEmit",
     "test": "node --test",
-    "test:browser": "node scripts/check-browser.mjs"
+    "test:browser": "node scripts/check-browser.mjs",
+    "verify": "tsx scripts/verify-release.ts"
   },
   "dependencies": {
     "@ffprobe-installer/ffprobe": "2.1.2",

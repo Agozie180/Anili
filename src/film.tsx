@@ -7,7 +7,7 @@ import ffmpeg from "ffmpeg-static";
 import ffprobe from "@ffprobe-installer/ffprobe";
 import { Canvas, Column, Heading, Text } from "@hyper-elements/react";
 import { renderImage } from "@hyper-elements/react/image";
-import { creditFor, timeline, type Episode, type Series } from "./catalog";
+import { creditFor, filmCues, frameRate, timeline, type Episode, type FilmCue, type Series } from "./catalog";
 
 const run = promisify(execFile);
 export const fontDir = fileURLToPath(new URL("./fonts/", import.meta.url));
@@ -15,9 +15,7 @@ const serif = "Instrument Serif", sans = "Instrument Sans";
 const width = 1080, height = 1920, copyY = 1190, headerHeight = 320;
 const small = { fontFamily: sans, fontSize: 30, fontWeight: 600, letterSpacing: 1.5, lineHeight: 1.1 } as const;
 const titleFit = { sizes: [100, 88, 76, 66, 56, 48], maxLines: 2 };
-type Beat = { at: number; text: string; speaker?: string; note?: boolean };
-
-function FilmFrame({ series, item, beat }: { series: Series; item: Episode; beat: Beat }) {
+function FilmFrame({ series, item, beat }: { series: Series; item: Episode; beat: FilmCue }) {
   const light = beat.note;
   const foreground = light ? "#1b211d" : "#fbf4e8";
   const accent = light ? "#92502f" : "#ffac75";
@@ -108,7 +106,7 @@ async function writeScrim(path: string) {
 }
 
 export async function renderFilm(series: Series, item: Episode, sourceDir: string, directory: string, work: string) {
-  const { start, end, action, total } = timeline(item);
+  const { start, end, action, noteFrame, total } = timeline(item);
   const source = resolve(sourceDir, item.video);
   const probe = await run(ffprobe.path, ["-v","error","-show_entries","format=duration:stream=codec_type,duration","-of","json",source], { windowsHide: true });
   const media = JSON.parse(probe.stdout) as { format: { duration?: string }; streams: {codec_type: string; duration?: string}[] };
@@ -126,18 +124,19 @@ export async function renderFilm(series: Series, item: Episode, sourceDir: strin
     { family: sans, weight: 600, src: await readFile(join(fontDir, "instrument-sans.woff")) },
     { family: serif, weight: 400, src: await readFile(join(fontDir, "instrument-serif.woff")) },
   ];
-  const beats: Beat[] = [...item.comedyCues];
-  if (!beats.length || beats[0].at > 0) beats.unshift({ at: 0, text: beats.length ? "" : item.hook });
-  beats.push({ at: action, text: item.fact, note: true });
+  const beats = filmCues(item);
+  if (beats[0].frame > 0) beats.unshift({ frame: 0, text: "" });
   const listing = ["ffconcat version 1.0"];
+  const endFrame = Math.round(total * frameRate);
   for (const [i, beat] of beats.entries()) {
     const frame = await renderImage(<FilmFrame series={series} item={item} beat={beat} />, { fonts });
     if (frame.diagnostics.some(d => d.severity === "error")) throw new Error(item.slug + ": invalid film typography");
     const filename = "plate-" + i + ".png";
     await writeFile(join(work, filename), frame.image);
-    listing.push("file '" + filename + "'", "duration " + ((beats[i + 1]?.at ?? total) - beat.at).toFixed(6));
+    const frames = (beats[i + 1]?.frame ?? endFrame) - beat.frame;
+    listing.push("file '" + filename + "'", "option framerate " + frameRate, "duration " + (frames / frameRate).toFixed(9));
   }
-  listing.push("file 'plate-" + (beats.length - 1) + ".png'");
+  listing.push("file 'plate-" + (beats.length - 1) + ".png'", "option framerate " + frameRate);
   await writeFile(join(work, "timeline.txt"), listing.join("\n") + "\n");
   const credits = publishingCredits(series, item);
   await writeFile(stem + "-credits.txt", credits);
@@ -153,7 +152,7 @@ export async function renderFilm(series: Series, item: Episode, sourceDir: strin
   const from = (item.edit?.focusX ?? 50) / 100;
   const to = (item.edit?.endFocusX ?? item.edit?.focusX ?? 50) / 100;
   const focus = from + "+(" + (to - from) + ")*min(t/" + action + ",1)";
-  const filters = ["[0:v]trim=start=" + start + ":end=" + end + ",setpts=PTS-STARTPTS,fps=24[cut]"];
+  const filters = ["[0:v]trim=start=" + start + ":end=" + end + ",setpts=PTS-STARTPTS,fps=" + frameRate + "[cut]"];
   const framing = item.edit?.framing ?? "portrait";
   if (framing !== "portrait") {
     const window = framing === "wide" ? "scale=1080:1040:force_original_aspect_ratio=decrease,setsar=1" : crop(width, focus);
@@ -166,11 +165,11 @@ export async function renderFilm(series: Series, item: Episode, sourceDir: strin
   }
   filters.push(
     "[framed]tpad=stop_mode=clone:stop_duration=" + (total - action + 0.6) + "[action]",
-    "[1:v]fps=24,format=rgba,setsar=1[plates]",
+    "[1:v]fps=" + frameRate + ",format=rgba,setsar=1[plates]",
     "[2:v]" + crop(copyY, String((item.posterFocus?.x ?? 50) / 100), (item.posterFocus?.y ?? 50) / 100) + "[photo]",
-    "[action][photo]overlay=0:0:enable='gte(t," + action + ")'[picture]",
+    "[action][photo]overlay=0:0:enable='gte(n," + noteFrame + ")'[picture]",
     "[3:v]scale=" + width + ":" + height + ":flags=neighbor,format=rgba,setsar=1[scrim]",
-    "[picture][scrim]overlay=enable='lt(t," + action + ")'[underlay];[underlay][plates]overlay,format=yuv420p[film]",
+    "[picture][scrim]overlay=enable='lt(n," + noteFrame + ")'[underlay];[underlay][plates]overlay,format=yuv420p[film]",
   );
   const music = item.soundtrack;
   if (music) {
@@ -186,7 +185,7 @@ export async function renderFilm(series: Series, item: Episode, sourceDir: strin
     "-filter_complex",filters.join(";"),"-map","[film]",
     ...(music || sound ? ["-map","[audio]","-c:a","aac","-b:a","160k"] : []),
     ...(subtitles ? ["-map","4:s:0","-c:s","mov_text","-metadata:s:s:0","language=eng"] : []),
-    "-t",String(total),"-r","24","-c:v","libx264","-threads","3","-preset","veryfast","-crf","22",
+    "-t",String(total),"-r",String(frameRate),"-c:v","libx264","-threads","3","-preset","veryfast","-crf","22",
     "-metadata","title=" + item.title,"-metadata","artist=" + series.brand,"-metadata","comment=" + credits,
     "-movflags","+faststart",stem + ".mp4",
   ], work);

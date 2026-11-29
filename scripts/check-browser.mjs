@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 
 const server = spawn(process.execPath, ["src/serve.mjs"], {
@@ -31,6 +33,15 @@ try {
     await page.waitForFunction(() => document.querySelector("video").currentTime > 0.1);
     const video = page.locator("video");
     assert.deepEqual(await video.evaluate(v => [v.videoWidth, v.videoHeight]), [1080, 1920]);
+    await page.locator("summary").click();
+    const cue = page.locator(".cue-time").last();
+    const seconds = Number(await cue.getAttribute("data-seek"));
+    await cue.click();
+    await page.waitForFunction(target => {
+      const v = document.querySelector("video");
+      return v.paused && !v.seeking && Math.abs(v.currentTime - target) < 0.01;
+    }, seconds);
+    await video.evaluate(v => v.play());
     await video.evaluate(v => { v.currentTime = v.duration - 0.3; });
     await page.locator("#end-screen").waitFor({ state: "visible" });
     await page.locator("#replay").click();
@@ -48,6 +59,18 @@ try {
     await page.close();
     console.log("Episode playback and navigation passed at " + width + " px.");
   }
+  const offline = await browser.newPage({ offline: true });
+  await offline.goto(pathToFileURL(resolve("dist/index.html")).href);
+  await offline.locator("#episode-grid a").first().click();
+  await offline.locator("#start").click();
+  await offline.waitForFunction(() => document.querySelector("video").currentTime > 0.1);
+  const track = offline.locator("video track");
+  if (await track.count()) {
+    await track.evaluate(el => { el.track.mode = "showing"; });
+    await offline.waitForFunction(() => document.querySelector("track").readyState === 2);
+  }
+  await offline.close();
+  console.log("Extracted site plays from disk with the network disabled.");
 } finally {
   lines.close();
   if (browser) await browser.close();

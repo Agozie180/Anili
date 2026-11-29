@@ -1,7 +1,7 @@
 import { Button, Column, Heading, Html, Image, Page, Row, Section, Span, Text, prop, type FieldInputs } from "@hyper-elements/react";
 import { template } from "@hyper-elements/react/template";
 import sample from "../episodes.json";
-import { creditFor, posterPath, runtime, seriesFields, timeline, type Episode, type Series } from "./catalog";
+import { creditFor, filmCues, frameRate, posterPath, runtime, seriesFields, timeline, type Episode, type Series } from "./catalog";
 
 const paper = "#f5f1e7", ink = "#1c211d", orange = "#ffac75";
 const sans = "Instrument Sans, Arial, sans-serif", serif = "Instrument Serif, Georgia, serif";
@@ -74,7 +74,7 @@ function Credit({ name, credit }: { name: string; credit: ReturnType<typeof cred
   </p>;
 }
 
-function WatchPage({ series, item, next, position, count }: { series: Series; item: Episode; next?: Episode; position: number; count: number }) {
+function WatchPage({ series, item, next, position, count, captionData }: { series: Series; item: Episode; next?: Episode; position: number; count: number; captionData?: string }) {
   const file = "../films/" + item.slug;
   const length = timeline(item);
   return <Section id="watch" style={shell}>
@@ -84,7 +84,7 @@ function WatchPage({ series, item, next, position, count }: { series: Series; it
           <div className="screen">
             <video id="film" controls playsInline preload="metadata" poster={file + "-cover.jpg"} aria-label={item.title}>
               <source src={file + ".mp4"} type="video/mp4" />
-              {item.captionFile && <track kind="captions" srcLang="en" label="English" src={file + ".vtt"} />}
+              {item.captionFile && <track kind="captions" srcLang="en" label="English" src={captionData ? "data:text/vtt;base64," + captionData : file + ".vtt"} />}
               <a href={file + ".mp4"}>Open the film</a>
             </video>
             <button type="button" id="start" aria-label={"Play " + item.title} hidden>▶</button>
@@ -120,9 +120,17 @@ function WatchPage({ series, item, next, position, count }: { series: Series; it
             <summary>Transcript and credits</summary>
             {item.videoDescription && <p>{item.videoDescription}</p>}
             <ol>
-              {item.comedyCues.length === 0 && <li><time>0:00</time> {item.hook}</li>}
-              {item.comedyCues.map(cue => <li key={cue.at}><time>{runtime(Math.floor(cue.at))}</time> {cue.speaker && <strong>{cue.speaker} · </strong>}{cue.text}</li>)}
-              <li><time>{runtime(Math.floor(length.action))}</time> {item.fact}</li>
+              {filmCues(item).map(cue => {
+                const seconds = cue.frame / frameRate;
+                const label = Math.floor(seconds / 60) + ":" + (seconds % 60).toFixed(2).padStart(5, "0");
+                // Aim inside the frame so browser time rounding cannot show the preceding line.
+                const seek = ((cue.frame + 0.5) / frameRate).toFixed(6);
+                return <li key={cue.frame}>
+                  <a className="cue-time" data-seek={seek} href={file + ".mp4#t=" + seek} aria-label={"Jump to " + label + " · " + cue.text}>
+                    <time dateTime={"PT" + seconds.toFixed(6) + "S"}>{label}</time>
+                  </a>{" "}{cue.speaker && <strong>{cue.speaker} · </strong>}{cue.text}
+                </li>;
+              })}
             </ol>
             {item.captionFile && <p><a href={file + ".vtt"}>English captions (WebVTT)</a></p>}
             <Credit name="Footage" credit={creditFor(item, series.originalMediaOwner, "clip")} />
@@ -139,7 +147,7 @@ function WatchPage({ series, item, next, position, count }: { series: Series; it
   </Section>;
 }
 
-const pageFields = { ...seriesFields, watchSlug: prop.text({ label: "Episode to screen" }) };
+const pageFields = { ...seriesFields, watchSlug: prop.text({ label: "Episode to screen" }), captionData: prop.text({ label: "Rendered WebVTT in base64" }) };
 
 export const Anili = template<typeof pageFields>({
   id: "anili.WildlifeShorts", label: "Anili wildlife shorts", version: "1.1.0", root: "Page",
@@ -166,7 +174,7 @@ export const Anili = template<typeof pageFields>({
         </Row>
       </Section>
       {item
-        ? <WatchPage series={series} item={item} next={films[index + 1]} position={index + 1} count={films.length} />
+        ? <WatchPage series={series} item={item} next={films[index + 1]} position={index + 1} count={films.length} captionData={series.captionData} />
         : <Library series={series} films={films} />}
       <Section id="page-footer" style={shell}>
         <Row id="footer-row" style={{ alignItems: "center", justifyContent: "space-between", gap: 18 }}>

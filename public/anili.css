@@ -95,7 +95,7 @@ button, input { font: inherit; }
 .film-notes a { color: #563e2a; }
 .film-notes ol { list-style:none; padding:0; }
 .film-notes li { margin-bottom:5px; }
-.film-notes time { font-variant-numeric:tabular-nums; margin-right:6px; font-weight:700; }
+.cue-time { display:inline-block; padding:4px 3px; margin-right:4px; font-variant-numeric:tabular-nums; font-weight:700; text-underline-offset:3px; }
 #page-footer { border-top: 1px solid var(--line); }
 #footer-brand { font-size:23px !important; }
 #footer-brand::before { width:9px; height:15px; }

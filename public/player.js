@@ -34,6 +34,17 @@ if (film) {
     start.hidden = true;
   });
   film.addEventListener("seeking", () => { if (!film.ended) end.hidden = true; });
+  for (const link of document.querySelectorAll(".cue-time")) {
+    link.addEventListener("click", event => {
+      if (film.error || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      film.pause();
+      film.currentTime = Number(link.dataset.seek);
+      start.hidden = true;
+      end.hidden = true;
+      film.focus();
+    });
+  }
   film.addEventListener("ended", () => {
     if (next && auto.checked) location.assign(next.href);
     else end.hidden = false;

@@ -18,7 +18,7 @@ test("publishes a cut with audio and captions, reuses finished films, and preser
     const build = () => spawnSync(process.execPath, ["--import", "tsx", "src/build.tsx", "edition.json"], { cwd: fixture, encoding: "utf8" });
     const values = JSON.parse(await readFile(join(fixture, "episodes.json"), "utf8"));
     const media = join(fixture, "public", "assets");
-    const clip = spawnSync(ffmpeg, ["-v","error","-f","lavfi","-i","testsrc2=s=320x180:r=24:d=3",
+    const clip = spawnSync(ffmpeg, ["-v","error","-f","lavfi","-i","color=black:s=320x180:r=24:d=3",
       "-f","lavfi","-i","sine=frequency=440:duration=3","-c:v","libx264","-c:a","aac","-shortest", join(media,"fixture.mp4")], {encoding:"utf8"});
     assert.equal(clip.status, 0, clip.stderr);
     const music = spawnSync(ffmpeg, ["-v","error","-f","lavfi","-i","sine=frequency=880:duration=0.35",join(media,"music.wav")], {encoding:"utf8"});
@@ -31,7 +31,7 @@ test("publishes a cut with audio and captions, reuses finished films, and preser
       hook:"A short test film.", duration:3, video:"assets/fixture.mp4", captionFile:"assets/fixture.vtt",
       soundtrack: { file:"assets/music.wav", title:"Intro cue", artist:"Test studio", license:"CC0", licenseUrl:"https://creativecommons.org/publicdomain/zero/1.0/" },
       edit:{start:0.5,end:2.5,focusX:45,endFocusX:60},
-      comedyCues:[{at:0,text:"First line"},{at:1,text:"Second line"}],
+      comedyCues:[{at:0,text:"I"},{at:0.501,text:"This phrase reaches across the frame."}],
       fact:"This is a test field note.", factSource:"https://example.org/field-note",
     };
     const legacy = {
@@ -59,6 +59,13 @@ test("publishes a cut with audio and captions, reuses finished films, and preser
     assert.ok(Math.abs(Number(format.duration) - 6) < 0.1);
     assert.match(format.tags.comment, /Footage by Test studio/);
     assert.match(format.tags.comment, /Music: Intro cue by Test studio/);
+    // The long line enters a previously dark region. Inspect decoded pixels on either side of the cue.
+    const crop = spawnSync(ffmpeg, ["-v","error","-i",master,"-vf","crop=600:140:280:1300,scale=60:14:flags=area,format=gray",
+      "-frames:v","15","-threads","1","-f","rawvideo","pipe:1"]);
+    assert.equal(crop.status, 0, crop.stderr.toString());
+    const brightArea = frame => crop.stdout.subarray(frame * 840, (frame + 1) * 840).filter(value => value > 85).length;
+    assert.ok(brightArea(12) < 12, "frame 12 precedes the line requested at 0.501 seconds");
+    assert.ok(brightArea(13) > 75, "frame 13 contains the authored line");
     // The score begins at film time zero, even when the original shot starts half a second in.
     const pcm = spawnSync(ffmpeg, ["-v","error","-i",master,"-map","0:a:0","-t","1","-ac","1","-ar","8000","-f","s16le","pipe:1"]);
     assert.equal(pcm.status, 0, pcm.stderr.toString());
@@ -78,8 +85,12 @@ test("publishes a cut with audio and captions, reuses finished films, and preser
     await stat(join(out,"films","fixture-still.jpg"));
     const page = await readFile(join(out,"watch","fixture.html"),"utf8");
     assert.match(page, /src="\.\.\/films\/fixture\.mp4"/);
-    assert.match(page, /<track kind="captions"[^>]+\.\.\/films\/fixture\.vtt/);
+    const embedded = page.match(/<track kind="captions"[^>]+data:text\/vtt;base64,([^"]+)"/);
+    assert.ok(embedded, "the watch page can load its captions directly from disk");
+    assert.equal(Buffer.from(embedded[1], "base64").toString("utf8"), captions);
+    assert.match(page, /href="\.\.\/films\/fixture\.vtt"/);
     assert.match(page, /legacy-short\.html\?play=1/);
+    assert.match(page, /data-seek="0\.562500"/, "the transcript seeks inside frame 13");
     assert.match(await readFile(join(out,"index.html"),"utf8"), /watch\/fixture\.html/);
 
     values.episodes = [];
@@ -92,6 +103,15 @@ test("publishes a cut with audio and captions, reuses finished films, and preser
     const lastPage = await readFile(join(out,"watch","fixture.html"),"utf8");
     assert.doesNotMatch(lastPage, /id="next"/);
     const lastFilm = await readFile(master);
+
+    values.featured.comedyCues.push({at:0.504,text:"This would erase the preceding line."});
+    await save();
+    const collision = build();
+    assert.notEqual(collision.status, 0);
+    assert.match(collision.stderr, /shares frame 13/);
+    assert.deepEqual(await readFile(master), lastFilm);
+    assert.equal(await readFile(join(out,"watch","fixture.html"),"utf8"), lastPage);
+    values.featured.comedyCues.pop();
 
     values.featured.comedyCues.reverse();
     await save();

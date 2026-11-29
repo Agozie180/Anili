@@ -4,17 +4,13 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { formatDiagnostics, render } from "@hyper-elements/react";
 import { Anili } from "./anili";
-import { checkEdits } from "./catalog";
+import { readEdition } from "./edition";
 import { filmFiles, fontDir, renderFilm } from "./film";
 
 const project = fileURLToPath(new URL("..", import.meta.url));
 const source = join(project, "public"), output = join(project, "dist");
 const valuesPath = resolve(process.argv[2] ?? join(project, "episodes.json"));
-const input: unknown = JSON.parse(await readFile(valuesPath, "utf8"));
-const checked = Anili.check(input);
-if (!checked.valid || !checked.values) throw new Error("Invalid Anili values in " + valuesPath + "\n" + formatDiagnostics(checked.diagnostics));
-const series = checked.values;
-checkEdits(series);
+const series = await readEdition(valuesPath);
 const films = [series.featured, ...series.episodes];
 const webFiles = new Set(["anili.css", "player.js", "assets/instrument-sans.woff2", "assets/instrument-serif.woff2",
   "assets/instrument-serif-italic.woff2", "assets/instrumentsans-OFL.txt", "assets/instrumentserif-OFL.txt"]);
@@ -26,8 +22,8 @@ for (const item of films) {
   if (item.soundtrack) inputs.add(item.soundtrack.file);
 }
 
-async function page(slug?: string) {
-  const { html, diagnostics } = await render(<Anili {...series} watchSlug={slug} />, { pretty: true });
+async function page(slug?: string, captionData?: string) {
+  const { html, diagnostics } = await render(<Anili {...series} watchSlug={slug} captionData={captionData} />, { pretty: true });
   if (diagnostics.some(d => d.severity === "error")) throw new Error(formatDiagnostics(diagnostics));
   const base = slug ? "../" : "";
   return html.replace("</head>", '<link rel="stylesheet" href="' + base + 'anili.css">\n</head>')
@@ -79,7 +75,8 @@ try {
       const work = await mkdtemp(join(staging, "encode-"));
       await renderFilm(series, item, source, destination, work);
     }
-    await writeFile(join(next, "watch", item.slug + ".html"), await page(item.slug));
+    const captions = item.captionFile ? (await readFile(join(destination, item.slug + ".vtt"))).toString("base64") : undefined;
+    await writeFile(join(next, "watch", item.slug + ".html"), await page(item.slug, captions));
   }
   await writeFile(join(next, "index.html"), await page());
   await writeFile(join(next, ".film-hashes.json"), JSON.stringify(hashes));

@@ -61,12 +61,26 @@ export const seriesFields = {
 export type Series = FieldValues<typeof seriesFields>;
 export type Episode = FieldValue<typeof episode>;
 
+export const frameRate = 24;
+export function firstFrameAt(seconds: number) {
+  return Math.max(0, Math.ceil(seconds * frameRate - 1e-9));
+}
+
 export function timeline(episode: Episode) {
   const start = episode.edit?.start ?? 0;
   const end = episode.edit?.end ?? episode.duration;
   const action = Number((end - start).toFixed(3));
   const note = Math.max(4, Math.ceil(episode.fact.split(/\s+/).length / 3.5));
-  return { start, end, action, note, total: Number((action + note).toFixed(3)) };
+  const noteFrame = firstFrameAt(action);
+  return { start, end, action, noteFrame, note, total: noteFrame / frameRate + note };
+}
+export type FilmCue = { frame: number; text: string; speaker?: string; note?: boolean };
+export function filmCues(episode: Episode): FilmCue[] {
+  const lines = episode.comedyCues.length ? episode.comedyCues : [{ at: 0, text: episode.hook }];
+  return [
+    ...lines.map(({ at, ...line }) => ({ ...line, frame: firstFrameAt(at) })),
+    { frame: timeline(episode).noteFrame, text: episode.fact, note: true },
+  ];
 }
 export function runtime(seconds: number) {
   const whole = Math.round(seconds);
@@ -91,13 +105,18 @@ export function checkEdits(series: Series) {
   for (const episode of [series.featured, ...series.episodes]) {
     if (slugs.has(episode.slug)) throw new Error("Duplicate episode slug: " + episode.slug);
     slugs.add(episode.slug);
-    const { action, end } = timeline(episode);
+    const { action, end, noteFrame } = timeline(episode);
     if (action <= 0 || end > episode.duration) throw new Error(episode.slug + ": edit must lie within the source runtime and have a positive length.");
     let previous = -1;
+    let previousFrame = -1;
     for (const cue of episode.comedyCues) {
       if (cue.at <= previous || cue.at >= action)
         throw new Error(episode.slug + ": timed comedy lines must be in increasing order and start before the cut ends.");
+      const frame = firstFrameAt(cue.at);
+      if (frame === previousFrame || frame >= noteFrame)
+        throw new Error(episode.slug + ": the line at " + cue.at + "s shares frame " + frame + " with the next or previous cue. Give each line its own frame at " + frameRate + " fps.");
       previous = cue.at;
+      previousFrame = frame;
     }
     creditFor(episode, series.originalMediaOwner, "clip");
     creditFor(episode, series.originalMediaOwner, "photo");
