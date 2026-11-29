@@ -17,4 +17,9 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run verify
+      - name: Verify the portable screening room
+        run: |
+          python3 scripts/package-preview.py dist "$RUNNER_TEMP/screening-room.zip"
+          python3 -m zipfile -e "$RUNNER_TEMP/screening-room.zip" "$RUNNER_TEMP/anili-offline"
+          npm run verify -- episodes.json "$RUNNER_TEMP/anili-offline"
       - run: npm run test:browser

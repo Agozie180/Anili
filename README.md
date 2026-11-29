@@ -1,6 +1,20 @@
-# Anili
+# Anili · Wildlife comedy, timed to the frame
 
-Anili makes short wildlife comedies from real footage. An American woodcock gets a step-count notification. It rocks back and forth to a plucked bass, then looks down at the leaf where it started. Each film pairs an animal's movement with an original score and ends with a sourced field note.
+**Click a line in the transcript and the film pauses on the first frame carrying that joke.** Anili is a Hyper Elements template for wildlife editors. A woodcock rocks in place while its step counter congratulates it. A puffin inspects a cliff just as the ground gives way. The writing, music and field note travel with the downloadable portrait film.
+
+Built for the November 2026 Hyper Elements Template Challenge, one open competition with five $100 awards and a $500 total pool. [Official brief](https://github.com/hyper-elements/hyper-elements/discussions/209)
+
+[![Check template](https://github.com/Agozie180/Anili/actions/workflows/check.yml/badge.svg?branch=series-studio)](https://github.com/Agozie180/Anili/actions/workflows/check.yml?query=branch%3Aseries-studio)
+
+| Open the project | What to try |
+| --- | --- |
+| [Watch the 80-second walkthrough](docs/walkthrough.mp4) · [Transcript and credits](docs/walkthrough.md) | Watch the woodcock, jump to its punchline, compare two edits of the same otter shot, and see a rejected edit leave the film intact. |
+| [Download the screening room](docs/screening-room.zip) | Extract the ZIP and open `index.html` in Chrome. Choose a film, expand **Transcript and credits**, then click a timecode. It plays from disk with the network off. |
+| [Open the coastal edition file](examples/shoreline.json) | See how the same otter footage gets a different in-point, script, on-screen speaker and lead position. |
+
+## Project description
+
+A wildlife creator supplies a clip, the moments that make it funny, the source of the closing fact, and the media credits. Anili exports each finished film alongside a watch page, captions when supplied, and credits ready for publication. These four finished editions include original scores.
 
 | Watch or download the finished MP4 | Run time | Publishing credits |
 | --- | --- | --- |
@@ -11,7 +25,7 @@ Anili makes short wildlife comedies from real footage. An American woodcock gets
 
 ![Anili series page with the featured American woodcock and the short-film catalog](docs/preview.webp)
 
-## Run the series
+## Run or reproduce
 
 Use Node.js 20.19 or newer. The install fetches the platform media binaries.
 
@@ -20,7 +34,7 @@ npm ci
 npm start
 ```
 
-Open [the local series](http://127.0.0.1:4173/). The first build encodes the films. Subsequent builds reuse matching exports. To publish, run `npm run build` and upload the contents of `dist/` to a static host. Episode links also work under a site subdirectory.
+Open the local series at `http://127.0.0.1:4173/`. The first build encodes the films. Subsequent builds reuse matching exports. All footage and scores are bundled. Rendering runs locally without an API key. To publish, upload `dist/` to a static host. To make the downloadable screening room from your own build, run `python scripts/package-preview.py dist screening-room.zip` with Python 3. [Local series](http://127.0.0.1:4173/)
 
 ## What you get
 
@@ -36,7 +50,7 @@ Open [the local series](http://127.0.0.1:4173/). The first build encodes the fil
 1. Copy [the series file](episodes.json) or [the two-film coastal edition](examples/shoreline.json). Place your MP4 in `public/assets/`.
 2. Set the series name and introduction. Put the lead episode in `featured`. Use `episodes` for the rest in screening order, or an empty array for a single film.
 3. Give the episode a unique slug, title, teaser, common and scientific names, habitat, source runtime in whole seconds, wildlife fact and source URL. Set `video` to its path relative to `public/`. Use `factSourceLabel` for the publisher's name on the end card and `videoDescription` for the transcript.
-4. Set the in-point, out-point and lines. In-points and out-points use **source seconds**. Cue times use **seconds from the start of the cut**. A source can run up to 90 seconds. The renderer adds time after the action to read the field note.
+4. Set the in-point, out-point and lines. In-points and out-points use **source seconds**. Cue times use **seconds from the start of the cut**. Each line starts on the first 24 fps frame at or after its requested time. Give consecutive lines distinct frames. A source can run up to 90 seconds. The renderer adds reading time for the field note.
 5. Add the media credits. For your own footage and photos, set `originalMediaOwner` on the series and omit separate attribution fields for those assets. For third-party media, give the creator, source URL, license name and license URL for each asset. A missing poster is extracted from the footage and inherits its credit.
 6. Keep the clip audio or set `soundtrack` to a music file or finished mix. It plays from the first frame of the cut and can extend under the field note. Give the track a title, artist, license and license URL. The [woodcock episode](episodes.json) has a complete example. Use the optional `filmLicense` to tell someone how they can redistribute the finished edit.
 
@@ -63,11 +77,47 @@ npm run build -- examples/shoreline.json
 node src/serve.mjs
 ```
 
-## How Hyper Elements makes the film
+## How did you use Hyper Elements?
 
-The [episode schema](src/catalog.ts) defines the series, edit points, crop, cues, field note and credits with typed Hyper Elements properties. The [film renderer](src/film.tsx) lays out every beat and field note with Hyper Elements `Canvas`, `Column`, `Heading` and `Text`. It renders these frames to PNG with `renderImage()`. FFmpeg composites them onto the real footage at the authored times and creates the finished MP4.
+~~~mermaid
+flowchart LR
+    A[Episode JSON] --> B[Hyper Elements typed properties]
+    B --> C[Timed lines and field note]
+    C --> D[Hyper Elements Canvas and renderImage]
+    D --> E[FFmpeg composite]
+    F[Footage and score] --> E
+    E --> G[Portrait MP4]
+    C --> H[Hyper Elements Page and render]
+    H --> I[Watch page and transcript]
+    B --> J[Publishing credits]
+    J --> E
+~~~
 
-The [web template](src/anili.tsx) uses `template()` and `render()` to generate the series and episode pages from the same records. The build checks the media and timings before replacing the previous release. Run `npm run check` and `npm test` to check the types and exercise the publishing workflow. With a built edition and Google Chrome installed, `npm run test:browser` checks card activation, playback and episode navigation at phone and desktop widths.
+| Component | Responsibility |
+| --- | --- |
+| [Episode schema](src/catalog.ts) | Hyper Elements `prop` fields describe the editable record. One frame timeline drives both the writing in the film and the transcript timecodes. |
+| [Film renderer](src/film.tsx) | `Canvas`, `Column`, `Heading` and `Text` lay out the title, each line and the field note. `renderImage()` produces the transparent graphics. FFmpeg combines those graphics with the recorded animal and the audio. |
+| [Web template](src/anili.tsx) | `template()` and `Page` generate the catalog and screening pages. A transcript link seeks inside the first frame that displays its line. |
+| [Publisher](src/build.tsx) | The build validates edits and stages the series before replacing the previous release. |
+
+## Verify the result
+
+After building the default edition, run `npm run verify`. It probes the finished files, checks their frame counts, reads the embedded credits and matches the web timecodes to the authored lines. These are the measurements for the four included cuts.
+
+| Film | Source pixels | Output frames at 24 fps | Duration in seconds |
+| --- | --- | ---: | ---: |
+| Ten thousand steps | 1920 × 1080 | 371 | 15.458 |
+| The cliff inspector | 528 × 288 | 311 | 12.958 |
+| Table for one | 1920 × 1080 | 384 | 16.000 |
+| Leaving quietly | 640 × 360 | 344 | 14.333 |
+
+`npm test` decodes the pixels on either side of a cue authored at 0.501 seconds. Frame 12 still shows the previous line and frame 13 shows the new one. It also attempts two lines on frame 13, checks the build error and compares the last good film byte for byte. For the coastal example, run `npm run build -- examples/shoreline.json` followed by `npm run verify -- examples/shoreline.json`.
+
+Run `npm run check` for TypeScript. With Chrome installed, `npm run test:browser` exercises playback, transcript seeking, replay, next episode and playback from disk.
+
+## Limitations and disclosures
+
+Each episode uses one continuous source shot and a closing still. The puffin and otter were recorded at the lower resolutions shown above, so they look softer on a full-screen phone. The export is 1080 × 1920. The template supports one English caption track. The creator writes the jokes, times them against the footage, supplies the source of each fact and clears the media rights. A missing attribution can stop the build, while verifying a license or a wildlife claim still takes editorial judgment.
 
 ## Media and licenses
 
